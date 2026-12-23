@@ -91,7 +91,12 @@
   .stagewrap{position:relative;margin:2px 0 10px;border-radius:14px;overflow:hidden;background:#111;touch-action:none}
   .stagewrap canvas{display:block;width:100%;height:auto}
   #overlay{position:absolute;inset:0;width:100%;height:100%}
-  .handle{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:rgba(255,255,255,.92);border:2.5px solid var(--green2);box-shadow:0 2px 8px rgba(0,0,0,.35);touch-action:none}
+  .handle{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(255,255,255,.94);border:3px solid var(--green2);box-shadow:0 3px 10px rgba(0,0,0,.4);touch-action:none;z-index:3}
+  .handle.edge{width:34px;height:34px;margin:-17px 0 0 -17px;border-width:2.5px;border-color:#7ad3b0;background:rgba(255,255,255,.8);z-index:2}
+  .handle.edge::after{content:"";position:absolute;inset:11px;border-radius:50%;background:var(--green2);opacity:.55}
+  .fine{display:flex;align-items:center;gap:10px;margin:2px 2px 12px}
+  .fine label{font-size:12.5px;color:var(--muted);white-space:nowrap}
+  .fine input[type=range]{flex:1;direction:ltr;accent-color:var(--green2);height:28px}
   .hint{font-size:12.5px;color:var(--muted);text-align:center;margin:0 4px 10px}
   .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
   .chips::-webkit-scrollbar{display:none}
@@ -222,6 +227,10 @@
       <canvas id="enhCanvas"></canvas>
     </div>
     <div class="chips" id="filterChips"></div>
+    <div class="fine">
+      <label for="fineRot">تصحيح الميل <span id="fineVal">0.0°</span></label>
+      <input id="fineRot" type="range" min="-8" max="8" step="0.2" value="0">
+    </div>
     <p class="hint" id="enhHint">اختار الشكل اللي كيبان بيه النص واضح.</p>
     <div class="rowbtns">
       <button class="btn line" id="btnEnhCrop">تعديل الحدود</button>
@@ -580,99 +589,248 @@ function lineCut(a, b) {
   const t = (rx * -dy2 - ry * -dx2) / det;
   return [x1 + dx1 * t, y1 + dy1 * t];
 }
-function detectQuad(srcCanvas) {
-  const c = drawScaled(srcCanvas, 340);
-  const w = c.width, h = c.height, N = w * h;
-  const d = c.getContext('2d').getImageData(0, 0, w, h).data;
-  const lum = new Float32Array(N);
-  const hist = new Float64Array(256);
-  for (let i = 0; i < N; i++) {
-    const v = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
-    lum[i] = v; hist[v | 0]++;
+function dpSimplify(pts, eps) {
+  if (pts.length < 4) return pts.slice();
+  const keep = new Uint8Array(pts.length);
+  keep[0] = 1; keep[pts.length - 1] = 1;
+  const stack = [[0, pts.length - 1]];
+  while (stack.length) {
+    const [a, b] = stack.pop();
+    const [x1, y1] = pts[a], [x2, y2] = pts[b];
+    const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy) || 1;
+    let best = -1, bi = -1;
+    for (let i = a + 1; i < b; i++) {
+      const dd = Math.abs((pts[i][0] - x1) * dy - (pts[i][1] - y1) * dx) / L;
+      if (dd > best) { best = dd; bi = i; }
+    }
+    if (best > eps && bi > 0) { keep[bi] = 1; stack.push([a, bi], [bi, b]); }
   }
+  const out = [];
+  for (let i = 0; i < pts.length; i++) if (keep[i]) out.push(pts[i]);
+  return out;
+}
+function simplifyTo4(poly) {
+  let p = poly.slice();
+  let guard = 0;
+  while (p.length > 4 && guard++ < 40) {
+    let bi = -1, bd = 1e9;
+    for (let i = 0; i < p.length; i++) {
+      const a = p[(i - 1 + p.length) % p.length], b = p[i], c = p[(i + 1) % p.length];
+      let ang = Math.abs(Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]));
+      if (ang > Math.PI) ang = 2 * Math.PI - ang;
+      const dev = ang;
+      if (dev < bd) { bd = dev; bi = i; }
+    }
+    p.splice(bi, 1);
+  }
+  return p;
+}
+function orderQuad(q) {
+  const cx = q.reduce((a, p) => a + p[0], 0) / 4, cy = q.reduce((a, p) => a + p[1], 0) / 4;
+  const arr = q.slice().sort((a, b) => Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx));
+  let bi = 0, best = 1e9;
+  arr.forEach((p, i) => { const sc = p[0] + p[1]; if (sc < best) { best = sc; bi = i; } });
+  return arr.slice(bi).concat(arr.slice(0, bi));
+}
+function quadStats(q) {
+  const sides = [];
+  for (let i = 0; i < 4; i++) sides.push(dist(q[i], q[(i + 1) % 4]));
+  const wSide = (sides[0] + sides[2]) / 2, hSide = (sides[1] + sides[3]) / 2;
+  const area = quadArea(q);
+  let minAng = 999;
+  for (let i = 0; i < 4; i++) {
+    const p0 = q[(i + 3) % 4], p1 = q[i], p2 = q[(i + 1) % 4];
+    const a1 = Math.atan2(p0[1] - p1[1], p0[0] - p1[0]);
+    const a2 = Math.atan2(p2[1] - p1[1], p2[0] - p1[0]);
+    let ang = Math.abs((a1 - a2) * 180 / Math.PI);
+    if (ang > 180) ang = 360 - ang;
+    if (ang < minAng) minAng = ang;
+  }
+  return { sides, wSide, hSide, area, aspect: wSide / Math.max(1, hSide), minAng };
+}
+function quadSane(q, w, h) {
+  if (!q || q.length !== 4) return false;
+  if (!quadIsSane(q)) return false;
+  const st = quadStats(q);
+  if (st.minAng < 58 || st.minAng > 122) return false;
+  if (st.aspect < 0.42 || st.aspect > 2.4) return false;
+  if (Math.min.apply(null, st.sides) < 0.22 * Math.max(w, h)) return false;
+  return true;
+}
+function snapLine(pts, grad, w, h, angRange, offRange) {
+  // pts: two endpoints of an approximate side (in small-image px)
+  let best = null, bestScore = -1;
+  const [ax, ay] = pts[0], [bx, by] = pts[1];
+  const mx = (ax + bx) / 2, my = (ay + by) / 2;
+  const base = Math.atan2(by - ay, bx - ax);
+  const len = Math.hypot(bx - ax, by - ay) || 1;
+  for (let da = -angRange; da <= angRange; da += 0.5) {
+    const ang = base + da * Math.PI / 180;
+    const ux = Math.cos(ang), uy = Math.sin(ang);
+    const nx = -uy, ny = ux;
+    for (let off = -offRange; off <= offRange; off += 1) {
+      let sum = 0, cnt = 0;
+      for (let t = -0.45; t <= 0.45; t += 0.03) {
+        const px = mx + nx * off + ux * (t * len);
+        const py = my + ny * off + uy * (t * len);
+        const xi = Math.round(px), yi = Math.round(py);
+        if (xi < 1 || yi < 1 || xi >= w - 1 || yi >= h - 1) continue;
+        let g = grad[yi * w + xi];
+        const g2 = grad[(yi - 1) * w + xi], g3 = grad[(yi + 1) * w + xi];
+        const g4 = grad[yi * w + xi - 1], g5 = grad[yi * w + xi + 1];
+        if (g2 > g) g = g2; if (g3 > g) g = g3; if (g4 > g) g = g4; if (g5 > g) g = g5;
+        sum += g; cnt++;
+      }
+      if (!cnt) continue;
+      const score = sum / cnt;
+      if (score > bestScore) { bestScore = score; best = { p: [mx + nx * off, my + ny * off], d: [ux, uy] }; }
+    }
+  }
+  return best;
+}
+function detectQuad(srcCanvas) {
+  const c = drawScaled(srcCanvas, 420);
+  const w = c.width, h = c.height, N = w * h;
+  const ctx = c.getContext('2d');
+  const d = ctx.getImageData(0, 0, w, h).data;
+  /* background colour from the frame */
+  const brr = [], bgg = [], bbb = [];
+  const bw = Math.max(3, Math.round(Math.min(w, h) * 0.02));
+  for (let x = 0; x < w; x += 2) for (let k = 0; k < bw; k++) {
+    let i = (k * w + x) * 4; brr.push(d[i]); bgg.push(d[i + 1]); bbb.push(d[i + 2]);
+    i = ((h - 1 - k) * w + x) * 4; brr.push(d[i]); bgg.push(d[i + 1]); bbb.push(d[i + 2]);
+  }
+  for (let y = 0; y < h; y += 2) for (let k = 0; k < bw; k++) {
+    let i = (y * w + k) * 4; brr.push(d[i]); bgg.push(d[i + 1]); bbb.push(d[i + 2]);
+    i = (y * w + (w - 1 - k)) * 4; brr.push(d[i]); bgg.push(d[i + 1]); bbb.push(d[i + 2]);
+  }
+  const med = a => { a.sort((p, q) => p - q); return a[a.length >> 1]; };
+  const bR = med(brr), bG = med(bgg), bB = med(bbb);
+  /* distance from the background colour */
+  const distMap = new Float32Array(N);
+  let maxd = 0;
+  for (let i = 0; i < N; i++) {
+    const dr = d[i * 4] - bR, dg = d[i * 4 + 1] - bG, db = d[i * 4 + 2] - bB;
+    const v = Math.sqrt(dr * dr + dg * dg + db * db);
+    distMap[i] = v; if (v > maxd) maxd = v;
+  }
+  if (maxd < 26) return null;
+  const hist = new Float64Array(256);
+  for (let i = 0; i < N; i++) hist[Math.min(255, distMap[i] | 0)]++;
   const thr = otsu(hist, N);
-  let above = 0, sA = 0, sB = 0;
-  for (let i = 0; i < N; i++) { if (lum[i] > thr) { above++; sA += lum[i]; } else sB += lum[i]; }
-  const frac = above / N;
-  if (frac < 0.06 || frac > 0.97) return null;
-  const paperBright = (sA / Math.max(1, above)) >= (sB / Math.max(1, N - above));
   let mask = new Uint8Array(N);
-  for (let i = 0; i < N; i++) mask[i] = (paperBright ? lum[i] > thr : lum[i] <= thr) ? 1 : 0;
-  /* denoise: 3x3 majority, twice */
+  const cut = Math.max(thr, 30);
+  for (let i = 0; i < N; i++) mask[i] = distMap[i] > cut ? 1 : 0;
   for (let pass = 0; pass < 2; pass++) {
     const m2 = new Uint8Array(N);
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        let s = 0, n = 0;
-        for (let dy = -1; dy <= 1; dy++) {
-          const yy = y + dy; if (yy < 0 || yy >= h) continue;
-          for (let dx = -1; dx <= 1; dx++) {
-            const xx = x + dx; if (xx < 0 || xx >= w) continue;
-            s += mask[yy * w + xx]; n++;
-          }
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let s = 0, n = 0;
+      for (let dy = -1; dy <= 1; dy++) {
+        const yy = y + dy; if (yy < 0 || yy >= h) continue;
+        for (let dx = -1; dx <= 1; dx++) {
+          const xx = x + dx; if (xx < 0 || xx >= w) continue;
+          s += mask[yy * w + xx]; n++;
         }
-        m2[y * w + x] = s * 2 > n ? 1 : 0;
       }
+      m2[y * w + x] = s * 2 > n ? 1 : 0;
     }
     mask = m2;
   }
-  /* largest connected component */
+  /* largest component */
   const seen = new Uint8Array(N);
-  let bestPts = null, bestArea = 0;
+  let bestArea = 0, bestSeed = -1;
   const stack = new Int32Array(N);
   for (let i = 0; i < N; i++) {
     if (!mask[i] || seen[i]) continue;
     let sp = 0, area = 0;
-    const pts = [];
     stack[sp++] = i; seen[i] = 1;
     while (sp) {
       const q = stack[--sp]; area++;
       const qx = q % w, qy = (q - qx) / w;
-      if ((area & 3) === 0) pts.push([qx, qy]);
       if (qx > 0 && mask[q - 1] && !seen[q - 1]) { seen[q - 1] = 1; stack[sp++] = q - 1; }
       if (qx < w - 1 && mask[q + 1] && !seen[q + 1]) { seen[q + 1] = 1; stack[sp++] = q + 1; }
       if (qy > 0 && mask[q - w] && !seen[q - w]) { seen[q - w] = 1; stack[sp++] = q - w; }
       if (qy < h - 1 && mask[q + w] && !seen[q + w]) { seen[q + w] = 1; stack[sp++] = q + w; }
     }
-    if (area > bestArea) { bestArea = area; bestPts = pts; }
+    if (area > bestArea) { bestArea = area; bestSeed = i; }
   }
-  if (!bestPts || bestPts.length < 12) return null;
-  const areaFrac = bestArea / N;
-  if (areaFrac < 0.12 || areaFrac > 0.96) return null;
-  const hull = hullOf(bestPts);
-  if (hull.length < 8) return null;
-  let tl = null, br = null, tr = null, bl = null;
-  let mSum = 1e9, pSum = -1e9, mDif = -1e9, pDif = 1e9;
-  for (const p of hull) {
-    const s = p[0] + p[1], dd = p[0] - p[1];
-    if (s < mSum) { mSum = s; tl = p; }
-    if (s > pSum) { pSum = s; br = p; }
-    if (dd > mDif) { mDif = dd; tr = p; }
-    if (dd < pDif) { pDif = dd; bl = p; }
-  }
-  const tol = Math.max(w, h) * 0.05;
-  const near = (a, b) => {
-    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
-    const nx = -dy / L, ny = dx / L;
-    const sel = [];
-    for (const p of hull) {
-      const dd = Math.abs((p[0] - a[0]) * nx + (p[1] - a[1]) * ny);
-      const t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (L * L);
-      if (dd < tol && t > -0.03 && t < 1.03) sel.push(p);
-    }
-    return sel.length >= 6 ? fitLine(sel) : null;
-  };
-  const Lt = near(tl, tr), Rt = near(tr, br), Lb = near(bl, br), Lf = near(tl, bl);
-  let quad = [tl, tr, br, bl];
-  if (Lt && Rt && Lb && Lf) {
-    const c1 = lineCut(Lt, Lf), c2 = lineCut(Lt, Rt), c3 = lineCut(Lb, Rt), c4 = lineCut(Lb, Lf);
-    if (c1 && c2 && c3 && c4) {
-      const cand = [c1, c2, c3, c4];
-      const ok = cand.every(p => p[0] > -w * 0.15 && p[0] < w * 1.15 && p[1] > -h * 0.15 && p[1] < h * 1.15);
-      if (ok) quad = cand;
+  if (bestSeed < 0) return null;
+  /* re-run on the winning component, fill holes, collect boundary points */
+  const comp = new Uint8Array(N);
+  {
+    let sp = 0; stack[sp++] = bestSeed; comp[bestSeed] = 1;
+    while (sp) {
+      const q = stack[--sp];
+      const qx = q % w, qy = (q - qx) / w;
+      if (qx > 0 && mask[q - 1] && !comp[q - 1]) { comp[q - 1] = 1; stack[sp++] = q - 1; }
+      if (qx < w - 1 && mask[q + 1] && !comp[q + 1]) { comp[q + 1] = 1; stack[sp++] = q + 1; }
+      if (qy > 0 && mask[q - w] && !comp[q - w]) { comp[q - w] = 1; stack[sp++] = q - w; }
+      if (qy < h - 1 && mask[q + w] && !comp[q + w]) { comp[q + w] = 1; stack[sp++] = q + w; }
     }
   }
-  return quad.map(p => [clamp(p[0] / w, 0, 1), clamp(p[1] / h, 0, 1)]);
+  /* fill holes: flood the outside */
+  const outside = new Uint8Array(N);
+  {
+    let sp = 0;
+    const push = i => { if (!comp[i] && !outside[i]) { outside[i] = 1; stack[sp++] = i; } };
+    for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+    for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+    while (sp) {
+      const q = stack[--sp];
+      const qx = q % w, qy = (q - qx) / w;
+      if (qx > 0) push(q - 1);
+      if (qx < w - 1) push(q + 1);
+      if (qy > 0) push(q - w);
+      if (qy < h - 1) push(q + w);
+    }
+  }
+  const pageMask = new Uint8Array(N);
+  for (let i = 0; i < N; i++) pageMask[i] = outside[i] ? 0 : 1;
+  const pts = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x;
+    if (!pageMask[i]) continue;
+    if (x === 0 || y === 0 || x === w - 1 || y === h - 1 ||
+      !pageMask[i - 1] || !pageMask[i + 1] || !pageMask[i - w] || !pageMask[i + w]) pts.push([x, y]);
+  }
+  if (pts.length < 40) return null;
+  const hull = hullOf(pts);
+  if (hull.length < 6) return null;
+  const poly = dpSimplify(hull, Math.max(w, h) * 0.02);
+  let quad = null;
+  const poly4 = simplifyTo4(poly);
+  if (poly4.length === 4) quad = poly4;
+  if (!quad) return null;
+  quad = orderQuad(quad);
+  /* snap each side to the strongest straight edge nearby */
+  const grad = new Float32Array(N);
+  const grey = new Float32Array(N);
+  for (let i = 0; i < N; i++) grey[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x;
+    const gx = grey[i - 1] - grey[i + 1];
+    const gy = grey[i - w] - grey[i + w];
+    grad[i] = Math.hypot(gx, gy);
+  }
+  const lines = [];
+  for (let i = 0; i < 4; i++) {
+    const a = quad[i], b = quad[(i + 1) % 4];
+    const snapped = snapLine([a, b], grad, w, h, 4, Math.max(4, Math.round(Math.min(w, h) * 0.03)));
+    lines.push(snapped || { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d: [b[0] - a[0], b[1] - a[1]] });
+  }
+  const out = [];
+  for (let i = 0; i < 4; i++) {
+    const c2 = lineCut(lines[(i + 3) % 4], lines[i]);
+    if (!c2) { out.length = 0; break; }
+    out.push(c2);
+  }
+  const cand = (out.length === 4 ? orderQuad(out) : quad).map(p => [clamp(p[0] / w, 0, 1), clamp(p[1] / h, 0, 1)]);
+  if (!quadSane(cand, 1, 1)) {
+    const plain = orderQuad(quad).map(p => [clamp(p[0] / w, 0, 1), clamp(p[1] / h, 0, 1)]);
+    if (quadSane(plain, 1, 1)) return plain;
+    return null;
+  }
+  return cand;
 }
 function defaultQuad() { return [[0.04, 0.04], [0.96, 0.04], [0.96, 0.96], [0.04, 0.96]]; }
 
@@ -689,6 +847,27 @@ function integralOf(src, w, h) {
   }
   return out;
 }
+function maxFilter(src, w, h, r) {
+  const t = new Float32Array(w * h), out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const row = y * w;
+    for (let x = 0; x < w; x++) {
+      let m = 0;
+      const x0 = x - r < 0 ? 0 : x - r, x1 = x + r > w - 1 ? w - 1 : x + r;
+      for (let xx = x0; xx <= x1; xx++) { const v = src[row + xx]; if (v > m) m = v; }
+      t[row + x] = m;
+    }
+  }
+  for (let y = 0; y < h; y++) {
+    const y0 = y - r < 0 ? 0 : y - r, y1 = y + r > h - 1 ? h - 1 : y + r;
+    for (let x = 0; x < w; x++) {
+      let m = 0;
+      for (let yy = y0; yy <= y1; yy++) { const v = t[yy * w + x]; if (v > m) m = v; }
+      out[y * w + x] = m;
+    }
+  }
+  return out;
+}
 function boxMean(integ, w, h, r) {
   const out = new Float32Array(w * h);
   for (let y = 0; y < h; y++) {
@@ -701,6 +880,14 @@ function boxMean(integ, w, h, r) {
     }
   }
   return out;
+}
+function pctOf(arr, n, p) {
+  const hist = new Float64Array(256);
+  for (let i = 0; i < n; i++) hist[clamp(arr[i], 0, 255) | 0]++;
+  const target = n * p;
+  let acc = 0;
+  for (let t = 0; t < 256; t++) { acc += hist[t]; if (acc >= target) return t; }
+  return 255;
 }
 function percentileStretch(arr, n) {
   const hist = new Float64Array(256);
@@ -743,9 +930,10 @@ function enhanceCanvas(canvas, mode) {
   const sR = new Float32Array(sN), sG = new Float32Array(sN), sB = new Float32Array(sN);
   for (let i = 0; i < sN; i++) { sR[i] = sd[i * 4]; sG[i] = sd[i * 4 + 1]; sB[i] = sd[i * 4 + 2]; }
   const br = Math.max(4, Math.round(Math.min(sw, sh) / 11));
-  const bgR = boxMean(integralOf(sR, sw, sh), sw, sh, br);
-  const bgG = boxMean(integralOf(sG, sw, sh), sw, sh, br);
-  const bgB = boxMean(integralOf(sB, sw, sh), sw, sh, br);
+  const mr = Math.max(3, Math.round(Math.min(sw, sh) / 55));
+  const bgR = boxMean(integralOf(maxFilter(sR, sw, sh, mr), sw, sh), sw, sh, br);
+  const bgG = boxMean(integralOf(maxFilter(sG, sw, sh, mr), sw, sh), sw, sh, br);
+  const bgB = boxMean(integralOf(maxFilter(sB, sw, sh, mr), sw, sh), sw, sh, br);
   const normR = new Float32Array(sN), normG = new Float32Array(sN), normB = new Float32Array(sN);
   const lumS = new Float32Array(sN);
   for (let i = 0; i < sN; i++) {
@@ -791,14 +979,22 @@ function enhanceCanvas(canvas, mode) {
     }
     return canvas;
   }
-  const [kR, bR] = percentileStretch(normR, sN);
-  const [kG, bG] = percentileStretch(normG, sN);
-  const [kB, bB] = percentileStretch(normB, sN);
   const gray = mode === 'gray';
   const strong = mode === 'clean';
-  const gam = strong ? 1.14 : 1.0;
-  const white = strong ? 0.90 : 0.965;
-  const sat = strong ? 0.82 : 1.06;
+  let kR, bR, kG, bG, kB, bB, gam, white, sat;
+  if (strong) {
+    /* document levels: paper -> pure white, thin print -> dark, from the ink/paper percentiles */
+    const ink = pctOf(lumS, sN, 0.02), paper = pctOf(lumS, sN, 0.85);
+    const blk = clamp((ink + 0.30 * (paper - ink)) / 255, 0.10, 0.90);
+    const wht = clamp(Math.max(paper * 0.93 / 255, blk + 0.10), 0.45, 1.0);
+    kR = kG = kB = 1 / (wht - blk);
+    bR = bG = bB = -blk * 255 / (wht - blk);
+    gam = 1.0; white = 1.0; sat = 0.95;
+  } else {
+    const a1 = percentileStretch(normR, sN), a2 = percentileStretch(normG, sN), a3 = percentileStretch(normB, sN);
+    kR = a1[0]; bR = a1[1]; kG = a2[0]; bG = a2[1]; kB = a3[0]; bB = a3[1];
+    gam = 1.0; white = 0.965; sat = 1.06;
+  }
   for (let y0 = 0; y0 < h; y0 += band) {
     const bh = Math.min(band, h - y0);
     const img = ctx.getImageData(0, y0, w, bh);
@@ -1035,6 +1231,7 @@ async function renderPageCanvas(page, opts) {
   const q = page.corners.map(c => [c[0] * src.width, c[1] * src.height]);
   let c = warpCanvas(src, q, maxSide) || src;
   if (page.rot) c = rotate90(c, page.rot);
+  if (page.fine) c = rotateDeg(c, page.fine);
   if (page.deskew !== false) c = deskewCanvas(c);
   if (opts.filters !== false) c = enhanceCanvas(c, page.filter || 'clean');
   return c;
@@ -1154,7 +1351,8 @@ async function addPageFromFile(file) {
     S.page = { id: uid(), src: key, corners: null, filter: 'clean', rot: 0, deskew: true, ocr: null };
     S.editingIndex = null;
     S.srcCanvas = c;
-    S.rot = 0;
+    S.rot = 0; S.fine = 0;
+    $('#fineRot').value = 0; $('#fineVal').textContent = '0.0°';
     S.quad = detectQuad(c) || defaultQuad();
     S.warped = S.base = S.enhCanvas = null;
     openCrop();
@@ -1176,6 +1374,9 @@ async function editPage(i) {
     S.quad = (p.corners || defaultQuad()).map(c => c.slice());
     S.rot = p.rot || 0;
     S.filter = p.filter || 'clean';
+    S.fine = p.fine || 0;
+    $('#fineRot').value = S.fine;
+    $('#fineVal').textContent = (S.fine > 0 ? '+' : '') + (+S.fine).toFixed(1) + '°';
     S.warped = S.base = S.enhCanvas = null;
     openCrop();
   } catch (e) { toast('ما لقيتش الصورة الأصلية'); }
@@ -1271,41 +1472,70 @@ function layoutCrop() {
 function buildHandles() {
   const h = $('#handles');
   h.innerHTML = '';
-  S.quad.forEach((p, i) => {
+  for (let i = 0; i < 4; i++) {
     const d = document.createElement('div');
     d.className = 'handle';
+    d.dataset.kind = 'corner';
+    d.dataset.i = i;
     h.appendChild(d);
-    attachDrag(d, i);
-  });
+    attachDrag(d, i, false);
+  }
+  for (let i = 0; i < 4; i++) {
+    const d = document.createElement('div');
+    d.className = 'handle edge';
+    d.dataset.kind = 'edge';
+    d.dataset.i = i;
+    h.appendChild(d);
+    attachDrag(d, i, true);
+  }
   positionHandles();
 }
 function positionHandles() {
-  $$('.handle').forEach((d, i) => {
-    const p = S.quad[i] || [0, 0];
+  $$('.handle').forEach(d => {
+    const i = +d.dataset.i;
+    let p;
+    if (d.dataset.kind === 'edge') {
+      const a = S.quad[i], b = S.quad[(i + 1) % 4];
+      p = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    } else {
+      p = S.quad[i] || [0, 0];
+    }
     d.style.left = (p[0] * 100) + '%';
     d.style.top = (p[1] * 100) + '%';
   });
 }
-function attachDrag(el, i) {
-  let active = false;
+function attachDrag(el, i, isEdge) {
+  let active = false, startQ = null, startPx = null;
   el.addEventListener('pointerdown', e => {
     active = true;
+    startQ = S.quad.map(p => p.slice());
+    startPx = [e.clientX, e.clientY];
     try { el.setPointerCapture(e.pointerId); } catch (_) { }
     e.preventDefault();
   });
   el.addEventListener('pointermove', e => {
-    if (!active) return;
+    if (!active || !startQ) return;
     const r = $('#cropStage').getBoundingClientRect();
     if (!r.width || !r.height) return;
-    const x = clamp((e.clientX - r.left) / r.width, 0, 1);
-    const y = clamp((e.clientY - r.top) / r.height, 0, 1);
-    S.quad[i] = [x, y];
+    const dx = (e.clientX - startPx[0]) / r.width;
+    const dy = (e.clientY - startPx[1]) / r.height;
+    if (!isEdge) {
+      S.quad[i] = [clamp(startQ[i][0] + dx, 0, 1), clamp(startQ[i][1] + dy, 0, 1)];
+    } else {
+      const a = startQ[i], b = startQ[(i + 1) % 4];
+      let nx = -(b[1] - a[1]), ny = (b[0] - a[0]);
+      const L = Math.hypot(nx, ny) || 1;
+      nx /= L; ny /= L;
+      const amount = dx * nx + dy * ny;
+      S.quad[i] = [clamp(a[0] + nx * amount, 0, 1), clamp(a[1] + ny * amount, 0, 1)];
+      S.quad[(i + 1) % 4] = [clamp(b[0] + nx * amount, 0, 1), clamp(b[1] + ny * amount, 0, 1)];
+    }
     positionHandles();
     drawOverlay();
   });
-  const end = e => { active = false; try { el.releasePointerCapture(e.pointerId); } catch (_) { } };
+  const end = e => { active = false; startQ = null; try { el.releasePointerCapture(e.pointerId); } catch (_) { } };
   el.addEventListener('pointerup', end);
-  el.addEventListener('pointercancel', () => { active = false; });
+  el.addEventListener('pointercancel', () => { active = false; startQ = null; });
 }
 function drawOverlay() {
   const q = S.quad.map(p => [p[0] * 100, p[1] * 100]);
@@ -1393,9 +1623,18 @@ function baseCanvas() {
   c.width = S.warped.width; c.height = S.warped.height;
   c.getContext('2d').drawImage(S.warped, 0, 0);
   if (S.rot) c = rotate90(c, S.rot);
+  if (S.fine) c = rotateDeg(c, S.fine);
   if (!S.page || S.page.deskew !== false) c = deskewCanvas(c);
   S.base = c;
   return c;
+}
+let fineTimer = 0;
+function setFine(v) {
+  S.fine = +v;
+  $('#fineVal').textContent = (S.fine > 0 ? '+' : '') + S.fine.toFixed(1) + '°';
+  S.base = null;
+  clearTimeout(fineTimer);
+  fineTimer = setTimeout(() => applyFilter(), 220);
 }
 async function applyFilter() {
   busy(true, 'كنحسّن الصورة…');
@@ -1440,7 +1679,7 @@ async function savePage() {
     await putBlob(outKey, await canvasToBlob(out, 'image/jpeg', 0.95));
     Object.assign(S.page, {
       corners: S.quad.map(c => [c[0], c[1]]),
-      filter: S.filter, rot: S.rot, out: outKey,
+      filter: S.filter, rot: S.rot, fine: S.fine, out: outKey,
       w: out.width, h: out.height,
       thumbData: thumbOf(drawScaled(out, 480)).toDataURL('image/jpeg', 0.72)
     });
@@ -1649,6 +1888,8 @@ function wire() {
 
   $('#btnEnhCrop').onclick = () => { S.base = null; openCrop(); };
   $('#btnEnhRotate').onclick = enhRotate;
+  const fr = $('#fineRot');
+  fr.addEventListener('input', () => setFine(fr.value));
   $('#btnEnhSave').onclick = savePage;
 
   $('#btnOcrBack').onclick = async () => { await saveDoc(); renderDoc(); show('sDoc'); };
