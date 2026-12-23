@@ -194,6 +194,12 @@
 
   <!-- CROP -->
   <main id="sCrop" class="screen hidden">
+    <div class="dochead">
+      <button class="iconbtn" id="btnCropCancel" aria-label="إلغاء">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      </button>
+      <h2 style="font-size:17px">قصّ الحدود</h2>
+    </div>
     <div class="stagewrap" id="cropStage">
       <canvas id="cropCanvas"></canvas>
       <svg id="overlay" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
@@ -975,10 +981,10 @@ const OCR = {
 /* ---------- page rendering pipeline ---------- */
 async function renderPageCanvas(page, opts) {
   opts = opts || {};
-  const maxSide = opts.maxSide || 2000;
+  const maxSide = opts.maxSide || 2400;
   const srcBlob = await getBlob(page.src);
   if (!srcBlob) throw new Error('الصورة الأصلية ما كايناش');
-  const src = await blobToCanvas(srcBlob, 2200);
+  const src = await blobToCanvas(srcBlob, 2600);
   const q = page.corners.map(c => [c[0] * src.width, c[1] * src.height]);
   let c = warpCanvas(src, q, maxSide) || src;
   if (page.rot) c = rotate90(c, page.rot);
@@ -1054,7 +1060,6 @@ function renderDoc() {
     d.innerHTML = (p.thumbData ? '<img src="' + p.thumbData + '" alt="">' : '') +
       '<span class="num">' + (i + 1) + '</span>' +
       '<button class="more" aria-label="خيارات"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>';
-    d.querySelector('img')?.addEventListener('click', () => editPage(i));
     d.onclick = e => { if (!e.target.closest('.more')) editPage(i); };
     d.querySelector('.more').onclick = e => { e.stopPropagation(); pageMenu(i); };
     g.appendChild(d);
@@ -1085,7 +1090,7 @@ async function addPageFromFile(file) {
   busy(true, 'كنجهّز الصورة…');
   try {
     const bmp = await bitmapFrom(file);
-    const c = drawScaled(bmp, 2200);
+    const c = drawScaled(bmp, 2600);
     if (bmp.close) bmp.close();
     const key = 'src_' + uid();
     await putBlob(key, await canvasToBlob(c, 'image/jpeg', 0.9));
@@ -1109,7 +1114,7 @@ async function editPage(i) {
   busy(true, 'كنحمّل الصفحة…');
   try {
     const blob = await getBlob(p.src);
-    S.srcCanvas = await blobToCanvas(blob, 2200);
+    S.srcCanvas = await blobToCanvas(blob, 2600);
     S.page = p; S.editingIndex = i;
     S.quad = (p.corners || defaultQuad()).map(c => c.slice());
     S.rot = p.rot || 0;
@@ -1260,13 +1265,46 @@ function cropRotate() {
   S.quad = S.quad.map(([x, y]) => [1 - y, x]);
   layoutCrop();
 }
+function quadArea(q) {
+  let a = 0;
+  for (let i = 0; i < 4; i++) {
+    const [x1, y1] = q[i], [x2, y2] = q[(i + 1) % 4];
+    a += x1 * y2 - x2 * y1;
+  }
+  return Math.abs(a) / 2;
+}
+function quadIsSane(q) {
+  if (!q || q.length !== 4) return false;
+  const a = quadArea(q);
+  if (a < 0.08 || a > 0.99) return false;
+  const cross = [];
+  for (let i = 0; i < 4; i++) {
+    const p0 = q[i], p1 = q[(i + 1) % 4], p2 = q[(i + 2) % 4];
+    cross.push((p1[0] - p0[0]) * (p2[1] - p1[1]) - (p1[1] - p0[1]) * (p2[0] - p1[0]));
+  }
+  const pos = cross.filter(v => v > 0).length;
+  return pos === 0 || pos === 4;
+}
+async function cancelCrop() {
+  const fresh = S.editingIndex == null;
+  if (fresh && S.page && S.page.src) { try { await delBlob(S.page.src); } catch (e) { } }
+  S.page = null; S.editingIndex = null; S.srcCanvas = null; S.warped = null; S.base = null; S.enhCanvas = null; S.srcDirty = false;
+  S.queue = [];
+  if (S.doc && S.doc.pages.length) { renderDoc(); show('sDoc'); }
+  else {
+    if (S.doc) { await DB.del('docs', S.doc.id); S.doc = null; }
+    await loadDocs();
+    show('sHome');
+  }
+}
 async function cropNext() {
+  if (!quadIsSane(S.quad)) return toast('الحدود ماشي مضبوطة، عاود جرّ الأركان');
   busy(true, 'كنقصّ الورقة…');
   await nextFrame();
   try {
     const c = S.srcCanvas;
     const px = S.quad.map(([x, y]) => [x * c.width, y * c.height]);
-    S.warped = warpCanvas(c, px, 2000) || c;
+    S.warped = warpCanvas(c, px, 2400) || c;
     S.base = null;
     openEnhance();
   } catch (e) {
@@ -1370,7 +1408,7 @@ function safeName(n) { return (n || 'warraq').replace(/[\\/:*?"<>|]+/g, '-').tri
 async function pageForExport(p) {
   if (p.out) {
     const b = await getBlob(p.out);
-    if (b) { const bmp = await bitmapFrom(b); const c = drawScaled(bmp, 2000); if (bmp.close) bmp.close(); return c; }
+    if (b) { const bmp = await bitmapFrom(b); const c = drawScaled(bmp, 2400); if (bmp.close) bmp.close(); return c; }
   }
   return await renderPageCanvas(p);
 }
@@ -1453,9 +1491,9 @@ async function runOcr() {
       await nextFrame();
       let c = await pageForExport(S.doc.pages[i]);
       const long = Math.max(c.width, c.height);
-      if (long < 2000) {
+      if (long < 2400) {
         const up = document.createElement('canvas');
-        const k = Math.min(2, 2000 / long);
+        const k = Math.min(2.2, 2400 / long);
         up.width = Math.round(c.width * k); up.height = Math.round(c.height * k);
         const ux = up.getContext('2d');
         ux.imageSmoothingQuality = 'high';
@@ -1534,6 +1572,7 @@ function wire() {
     }, 30);
   };
   $('#btnCropRotate').onclick = cropRotate;
+  $('#btnCropCancel').onclick = cancelCrop;
   $('#btnCropNext').onclick = cropNext;
 
   $('#btnEnhCrop').onclick = () => { S.base = null; openCrop(); };
