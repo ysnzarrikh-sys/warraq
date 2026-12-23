@@ -382,7 +382,7 @@ async function bitmapFrom(src) {
 }
 function drawScaled(bmp, maxSide) {
   let w = bmp.width, h = bmp.height;
-  const s = Math.min(1, maxSide / Math.max(w, h));
+  const s = maxSide > 0 ? Math.min(1, maxSide / Math.max(w, h)) : 1;
   w = Math.max(1, Math.round(w * s)); h = Math.max(1, Math.round(h * s));
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const x = c.getContext('2d');
@@ -392,7 +392,7 @@ function drawScaled(bmp, maxSide) {
 }
 const canvasToBlob = (c, type = 'image/jpeg', q = 0.9) =>
   new Promise(r => c.toBlob(r, type, q));
-async function blobToCanvas(blob, maxSide = 2400) {
+async function blobToCanvas(blob, maxSide = 0) {
   const bmp = await bitmapFrom(blob);
   const c = drawScaled(bmp, maxSide);
   if (bmp.close) bmp.close();
@@ -484,7 +484,7 @@ function warpCanvas(srcCanvas, quad, maxSide = 2000) {
   const d01 = dist(quad[0], quad[1]), d12 = dist(quad[1], quad[2]);
   const d23 = dist(quad[2], quad[3]), d30 = dist(quad[3], quad[0]);
   let W = (d01 + d23) / 2, H = (d12 + d30) / 2;
-  const s = Math.min(1, maxSide / Math.max(W, H));
+  const s = maxSide > 0 ? Math.min(1, maxSide / Math.max(W, H)) : 1;
   W = Math.max(40, Math.round(W * s)); H = Math.max(40, Math.round(H * s));
   const dst = [[0, 0], [W, 0], [W, H], [0, H]];
   const h = homography(dst, quad);
@@ -714,76 +714,123 @@ function percentileStretch(arr, n) {
   const k = 255 / (hi - lo);
   return [k, -lo * k];
 }
+function sampleMap(map, sw, sh, x, y, sx, sy) {
+  const fx = x * sx, fy = y * sy;
+  let x0 = fx | 0, y0 = fy | 0;
+  if (x0 > sw - 2) x0 = sw - 2; if (x0 < 0) x0 = 0;
+  if (y0 > sh - 2) y0 = sh - 2; if (y0 < 0) y0 = 0;
+  const x1 = x0 + 1, y1 = y0 + 1;
+  const ax = fx - x0, ay = fy - y0;
+  const r0 = map[y0 * sw + x0] * (1 - ax) + map[y0 * sw + x1] * ax;
+  const r1 = map[y1 * sw + x0] * (1 - ax) + map[y1 * sw + x1] * ax;
+  return r0 * (1 - ay) + r1 * ay;
+}
+/* full-resolution enhancement: illumination maps and statistics come from a
+   small copy, then the page is processed in horizontal bands so memory stays flat */
 function enhanceCanvas(canvas, mode) {
-  const w = canvas.width, h = canvas.height, N = w * h;
+  const w = canvas.width, h = canvas.height;
   const ctx = canvas.getContext('2d');
-  const img = ctx.getImageData(0, 0, w, h);
-  const d = img.data;
-  const R = new Float32Array(N), G = new Float32Array(N), B = new Float32Array(N);
-  for (let i = 0; i < N; i++) { R[i] = d[i * 4]; G[i] = d[i * 4 + 1]; B[i] = d[i * 4 + 2]; }
-  const r = Math.max(8, Math.round(Math.min(w, h) / 11));
-  const bgR = boxMean(integralOf(R, w, h), w, h, r);
-  const bgG = boxMean(integralOf(G, w, h), w, h, r);
-  const bgB = boxMean(integralOf(B, w, h), w, h, r);
-  const norm = new Float32Array(N * 3);
-  for (let i = 0; i < N; i++) {
-    const kR = 255 / Math.max(18, bgR[i]), kG = 255 / Math.max(18, bgG[i]), kB = 255 / Math.max(18, bgB[i]);
-    norm[i * 3] = clamp(R[i] * kR, 0, 255);
-    norm[i * 3 + 1] = clamp(G[i] * kG, 0, 255);
-    norm[i * 3 + 2] = clamp(B[i] * kB, 0, 255);
+  const MAXS = 820;
+  const sc = Math.min(1, MAXS / Math.max(w, h));
+  const sw = Math.max(2, Math.round(w * sc)), sh = Math.max(2, Math.round(h * sc));
+  const scv = document.createElement('canvas');
+  scv.width = sw; scv.height = sh;
+  const sctx = scv.getContext('2d');
+  sctx.imageSmoothingQuality = 'high';
+  sctx.drawImage(canvas, 0, 0, sw, sh);
+  const sd = sctx.getImageData(0, 0, sw, sh).data;
+  const sN = sw * sh;
+  const sR = new Float32Array(sN), sG = new Float32Array(sN), sB = new Float32Array(sN);
+  for (let i = 0; i < sN; i++) { sR[i] = sd[i * 4]; sG[i] = sd[i * 4 + 1]; sB[i] = sd[i * 4 + 2]; }
+  const br = Math.max(4, Math.round(Math.min(sw, sh) / 11));
+  const bgR = boxMean(integralOf(sR, sw, sh), sw, sh, br);
+  const bgG = boxMean(integralOf(sG, sw, sh), sw, sh, br);
+  const bgB = boxMean(integralOf(sB, sw, sh), sw, sh, br);
+  const normR = new Float32Array(sN), normG = new Float32Array(sN), normB = new Float32Array(sN);
+  const lumS = new Float32Array(sN);
+  for (let i = 0; i < sN; i++) {
+    normR[i] = clamp(sR[i] * 255 / Math.max(18, bgR[i]), 0, 255);
+    normG[i] = clamp(sG[i] * 255 / Math.max(18, bgG[i]), 0, 255);
+    normB[i] = clamp(sB[i] * 255 / Math.max(18, bgB[i]), 0, 255);
+    lumS[i] = 0.299 * normR[i] + 0.587 * normG[i] + 0.114 * normB[i];
   }
-  const lumN = new Float32Array(N);
-  for (let i = 0; i < N; i++) lumN[i] = 0.299 * norm[i * 3] + 0.587 * norm[i * 3 + 1] + 0.114 * norm[i * 3 + 2];
-
+  const sx = sw / w, sy = sh / h;
+  const band = 160;
   if (mode === 'bw') {
-    const wb = Math.max(15, Math.round(Math.min(w, h) / 22));
-    const I1 = integralOf(lumN, w, h);
-    const sq = new Float32Array(N);
-    for (let i = 0; i < N; i++) sq[i] = lumN[i] * lumN[i];
-    const I2 = integralOf(sq, w, h);
-    const mean = boxMean(I1, w, h, wb);
-    const mean2 = boxMean(I2, w, h, wb);
-    const k = 0.24, Rr = 128;
-    for (let i = 0; i < N; i++) {
+    const wb = Math.max(7, Math.round(Math.min(sw, sh) / 22));
+    const I1 = integralOf(lumS, sw, sh);
+    const sq = new Float32Array(sN);
+    for (let i = 0; i < sN; i++) sq[i] = lumS[i] * lumS[i];
+    const I2 = integralOf(sq, sw, sh);
+    const mean = boxMean(I1, sw, sh, wb), mean2 = boxMean(I2, sw, sh, wb);
+    const T = new Float32Array(sN);
+    for (let i = 0; i < sN; i++) {
       const m = mean[i];
-      const sd = Math.sqrt(Math.max(0, mean2[i] - m * m));
-      const t = m * (1 + k * (sd / Rr - 1));
-      const v = lumN[i] > t ? 255 : 0;
-      d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v;
+      const sd2 = Math.sqrt(Math.max(0, mean2[i] - m * m));
+      T[i] = m * (1 + 0.24 * (sd2 / 128 - 1));
     }
-    ctx.putImageData(img, 0, 0);
+    for (let y0 = 0; y0 < h; y0 += band) {
+      const bh = Math.min(band, h - y0);
+      const img = ctx.getImageData(0, y0, w, bh);
+      const d = img.data;
+      for (let yy = 0; yy < bh; yy++) {
+        const Y = y0 + yy;
+        let o = yy * w * 4;
+        for (let x = 0; x < w; x++) {
+          const kR = 255 / Math.max(18, sampleMap(bgR, sw, sh, x, Y, sx, sy));
+          const kG = 255 / Math.max(18, sampleMap(bgG, sw, sh, x, Y, sx, sy));
+          const kB = 255 / Math.max(18, sampleMap(bgB, sw, sh, x, Y, sx, sy));
+          const l = 0.299 * clamp(d[o] * kR, 0, 255) + 0.587 * clamp(d[o + 1] * kG, 0, 255) + 0.114 * clamp(d[o + 2] * kB, 0, 255);
+          const t = sampleMap(T, sw, sh, x, Y, sx, sy);
+          const v = l > t ? 255 : 0;
+          d[o] = d[o + 1] = d[o + 2] = v; d[o + 3] = 255;
+          o += 4;
+        }
+      }
+      ctx.putImageData(img, 0, y0);
+    }
     return canvas;
   }
-  if (mode === 'gray') {
-    const [kk, bb] = percentileStretch(lumN, N);
-    for (let i = 0; i < N; i++) {
-      let v = clamp(lumN[i] * kk + bb, 0, 255);
-      v = 255 * Math.pow(v / 255, 0.94);
-      d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v;
-    }
-    ctx.putImageData(img, 0, 0);
-    return canvas;
-  }
+  const [kR, bR] = percentileStretch(normR, sN);
+  const [kG, bG] = percentileStretch(normG, sN);
+  const [kB, bB] = percentileStretch(normB, sN);
+  const gray = mode === 'gray';
   const strong = mode === 'clean';
-  const g = strong ? 1.14 : 1.0;
+  const gam = strong ? 1.14 : 1.0;
   const white = strong ? 0.90 : 0.965;
-  const [kR, bR] = percentileStretch(channelFrom(norm, 0, N), N);
-  const [kG, bG] = percentileStretch(channelFrom(norm, 1, N), N);
-  const [kB, bB] = percentileStretch(channelFrom(norm, 2, N), N);
   const sat = strong ? 0.82 : 1.06;
-  for (let i = 0; i < N; i++) {
-    let rr = clamp(norm[i * 3] * kR + bR, 0, 255);
-    let gg = clamp(norm[i * 3 + 1] * kG + bG, 0, 255);
-    let bb = clamp(norm[i * 3 + 2] * kB + bB, 0, 255);
-    rr = 255 * Math.pow(rr / 255, g) / white;
-    gg = 255 * Math.pow(gg / 255, g) / white;
-    bb = 255 * Math.pow(bb / 255, g) / white;
-    const l = 0.299 * rr + 0.587 * gg + 0.114 * bb;
-    d[i * 4] = clamp(l + (rr - l) * sat, 0, 255);
-    d[i * 4 + 1] = clamp(l + (gg - l) * sat, 0, 255);
-    d[i * 4 + 2] = clamp(l + (bb - l) * sat, 0, 255);
+  for (let y0 = 0; y0 < h; y0 += band) {
+    const bh = Math.min(band, h - y0);
+    const img = ctx.getImageData(0, y0, w, bh);
+    const d = img.data;
+    for (let yy = 0; yy < bh; yy++) {
+      const Y = y0 + yy;
+      let o = yy * w * 4;
+      for (let x = 0; x < w; x++) {
+        const kRb = 255 / Math.max(18, sampleMap(bgR, sw, sh, x, Y, sx, sy));
+        const kGb = 255 / Math.max(18, sampleMap(bgG, sw, sh, x, Y, sx, sy));
+        const kBb = 255 / Math.max(18, sampleMap(bgB, sw, sh, x, Y, sx, sy));
+        let rr = clamp(clamp(d[o] * kRb, 0, 255) * kR + bR, 0, 255);
+        let gg = clamp(clamp(d[o + 1] * kGb, 0, 255) * kG + bG, 0, 255);
+        let bb = clamp(clamp(d[o + 2] * kBb, 0, 255) * kB + bB, 0, 255);
+        if (gray) {
+          const l = 255 * Math.pow((0.299 * rr + 0.587 * gg + 0.114 * bb) / 255, 0.94);
+          d[o] = d[o + 1] = d[o + 2] = l;
+        } else {
+          rr = 255 * Math.pow(rr / 255, gam) / white;
+          gg = 255 * Math.pow(gg / 255, gam) / white;
+          bb = 255 * Math.pow(bb / 255, gam) / white;
+          const l = 0.299 * rr + 0.587 * gg + 0.114 * bb;
+          d[o] = clamp(l + (rr - l) * sat, 0, 255);
+          d[o + 1] = clamp(l + (gg - l) * sat, 0, 255);
+          d[o + 2] = clamp(l + (bb - l) * sat, 0, 255);
+        }
+        d[o + 3] = 255;
+        o += 4;
+      }
+    }
+    ctx.putImageData(img, 0, y0);
   }
-  ctx.putImageData(img, 0, 0);
   return canvas;
 }
 function channelFrom(norm, ch, N) {
@@ -981,10 +1028,10 @@ const OCR = {
 /* ---------- page rendering pipeline ---------- */
 async function renderPageCanvas(page, opts) {
   opts = opts || {};
-  const maxSide = opts.maxSide || 2400;
+  const maxSide = opts.maxSide === undefined ? 0 : opts.maxSide;
   const srcBlob = await getBlob(page.src);
   if (!srcBlob) throw new Error('الصورة الأصلية ما كايناش');
-  const src = await blobToCanvas(srcBlob, 2600);
+  const src = await blobToCanvas(srcBlob, 0);
   const q = page.corners.map(c => [c[0] * src.width, c[1] * src.height]);
   let c = warpCanvas(src, q, maxSide) || src;
   if (page.rot) c = rotate90(c, page.rot);
@@ -1090,10 +1137,20 @@ async function addPageFromFile(file) {
   busy(true, 'كنجهّز الصورة…');
   try {
     const bmp = await bitmapFrom(file);
-    const c = drawScaled(bmp, 2600);
+    const MAXPIX = 48 * 1000 * 1000;
+    let c;
+    if (bmp.width * bmp.height > MAXPIX) {
+      const k = Math.sqrt(MAXPIX / (bmp.width * bmp.height));
+      c = drawScaled(bmp, Math.round(Math.max(bmp.width, bmp.height) * k));
+      toast('الصورة كبيرة بزاف، نقصتها شوية');
+    } else {
+      c = document.createElement('canvas');
+      c.width = bmp.width; c.height = bmp.height;
+      c.getContext('2d').drawImage(bmp, 0, 0);
+    }
     if (bmp.close) bmp.close();
     const key = 'src_' + uid();
-    await putBlob(key, await canvasToBlob(c, 'image/jpeg', 0.9));
+    await putBlob(key, await canvasToBlob(c, 'image/jpeg', 0.95));
     S.page = { id: uid(), src: key, corners: null, filter: 'clean', rot: 0, deskew: true, ocr: null };
     S.editingIndex = null;
     S.srcCanvas = c;
@@ -1114,7 +1171,7 @@ async function editPage(i) {
   busy(true, 'كنحمّل الصفحة…');
   try {
     const blob = await getBlob(p.src);
-    S.srcCanvas = await blobToCanvas(blob, 2600);
+    S.srcCanvas = await blobToCanvas(blob, 0);
     S.page = p; S.editingIndex = i;
     S.quad = (p.corners || defaultQuad()).map(c => c.slice());
     S.rot = p.rot || 0;
@@ -1149,9 +1206,9 @@ async function rerenderPage(p) {
   try {
     const c = await renderPageCanvas(p);
     const outKey = p.out || ('out_' + p.id);
-    await putBlob(outKey, await canvasToBlob(c, 'image/jpeg', 0.9));
+    await putBlob(outKey, await canvasToBlob(c, 'image/jpeg', 0.95));
     p.out = outKey; p.w = c.width; p.h = c.height;
-    p.thumbData = thumbOf(c).toDataURL('image/jpeg', 0.72);
+    p.thumbData = thumbOf(drawScaled(c, 480)).toDataURL('image/jpeg', 0.72);
     await saveDoc();
   } catch (e) { toast('ما قدرتش نعاود نحسّن'); }
   finally { busy(false); }
@@ -1304,7 +1361,7 @@ async function cropNext() {
   try {
     const c = S.srcCanvas;
     const px = S.quad.map(([x, y]) => [x * c.width, y * c.height]);
-    S.warped = warpCanvas(c, px, 2400) || c;
+    S.warped = warpCanvas(c, px, 0) || c;
     S.base = null;
     openEnhance();
   } catch (e) {
@@ -1345,18 +1402,17 @@ async function applyFilter() {
   await nextFrame();
   try {
     const b = baseCanvas();
-    const c = document.createElement('canvas');
-    c.width = b.width; c.height = b.height;
-    c.getContext('2d').drawImage(b, 0, 0);
-    S.enhCanvas = enhanceCanvas(c, S.filter);
+    const small = drawScaled(b, 900);
+    const out = enhanceCanvas(small, S.filter);
+    S.enhPreview = out;
     const pv = $('#enhCanvas');
     const maxW = Math.min($('#app').clientWidth - 28, 560);
-    const s = Math.min(1, maxW / S.enhCanvas.width);
-    pv.width = Math.round(S.enhCanvas.width * s);
-    pv.height = Math.round(S.enhCanvas.height * s);
+    const sc = Math.min(1, maxW / out.width);
+    pv.width = Math.round(out.width * sc);
+    pv.height = Math.round(out.height * sc);
     const px = pv.getContext('2d');
     px.imageSmoothingQuality = 'high';
-    px.drawImage(S.enhCanvas, 0, 0, pv.width, pv.height);
+    px.drawImage(out, 0, 0, pv.width, pv.height);
   } catch (e) {
     toast('ما قدرتش نحسّن الصورة');
   } finally { busy(false); }
@@ -1367,31 +1423,34 @@ function enhRotate() {
   applyFilter();
 }
 async function savePage() {
-  if (!S.enhCanvas) return;
-  busy(true, 'كنسجّل الصفحة…');
+  if (!S.warped) return;
+  busy(true, 'كنسجّل الصفحة بالدقة الكاملة…');
   await nextFrame();
   try {
-    const out = S.enhCanvas;
+    const b = baseCanvas();
+    const full = document.createElement('canvas');
+    full.width = b.width; full.height = b.height;
+    full.getContext('2d').drawImage(b, 0, 0);
+    const out = enhanceCanvas(full, S.filter);
     if (S.srcDirty) {
-      await putBlob(S.page.src, await canvasToBlob(S.srcCanvas, 'image/jpeg', 0.9));
+      await putBlob(S.page.src, await canvasToBlob(S.srcCanvas, 'image/jpeg', 0.95));
       S.srcDirty = false;
     }
     const outKey = 'out_' + S.page.id;
-    await putBlob(outKey, await canvasToBlob(out, 'image/jpeg', 0.9));
+    await putBlob(outKey, await canvasToBlob(out, 'image/jpeg', 0.95));
     Object.assign(S.page, {
       corners: S.quad.map(c => [c[0], c[1]]),
       filter: S.filter, rot: S.rot, out: outKey,
       w: out.width, h: out.height,
-      thumbData: thumbOf(out).toDataURL('image/jpeg', 0.72)
+      thumbData: thumbOf(drawScaled(out, 480)).toDataURL('image/jpeg', 0.72)
     });
     if (S.editingIndex != null && S.doc.pages[S.editingIndex]) {
       S.doc.pages[S.editingIndex] = S.page;
     } else {
       S.doc.pages.push(S.page);
     }
-    if (!S.doc.name || /^وثيقة /.test(S.doc.name)) { /* keep default */ }
     await saveDoc();
-    S.page = null; S.editingIndex = null; S.warped = null; S.base = null; S.enhCanvas = null; S.srcCanvas = null;
+    S.page = null; S.editingIndex = null; S.warped = null; S.base = null; S.enhCanvas = null; S.enhPreview = null; S.srcCanvas = null;
     renderDoc();
     show('sDoc');
     if (S.queue.length) {
@@ -1405,12 +1464,25 @@ async function savePage() {
 
 /* ---------- export ---------- */
 function safeName(n) { return (n || 'warraq').replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 60) || 'warraq'; }
-async function pageForExport(p) {
+async function pageCanvasAt(p, maxSide) {
   if (p.out) {
     const b = await getBlob(p.out);
-    if (b) { const bmp = await bitmapFrom(b); const c = drawScaled(bmp, 2400); if (bmp.close) bmp.close(); return c; }
+    if (b) {
+      const bmp = await bitmapFrom(b);
+      const c = drawScaled(bmp, maxSide || 0);
+      if (bmp.close) bmp.close();
+      return c;
+    }
   }
-  return await renderPageCanvas(p);
+  return await renderPageCanvas(p, { maxSide: maxSide || 0 });
+}
+async function pageBytes(p) {
+  if (p.out) {
+    const b = await getBlob(p.out);
+    if (b) return { bytes: new Uint8Array(await b.arrayBuffer()), w: p.w, h: p.h };
+  }
+  const c = await renderPageCanvas(p);
+  return { bytes: await jpegBytes(c, 0.95), w: c.width, h: c.height };
 }
 async function exportPdf() {
   if (!S.doc || !S.doc.pages.length) return toast('زيد صفحة قبل');
@@ -1418,8 +1490,8 @@ async function exportPdf() {
   try {
     const pages = [];
     for (let i = 0; i < S.doc.pages.length; i++) {
-      const c = await pageForExport(S.doc.pages[i]);
-      pages.push({ jpeg: await jpegBytes(c, 0.86), w: c.width, h: c.height });
+      const pb = await pageBytes(S.doc.pages[i]);
+      pages.push({ jpeg: pb.bytes, w: pb.w, h: pb.h });
       busy(true, 'كنوجد PDF… صفحة ' + (i + 1) + ' من ' + S.doc.pages.length, Math.round((i + 1) / S.doc.pages.length * 95));
       await nextFrame();
     }
@@ -1435,9 +1507,9 @@ async function exportJpg() {
   try {
     const files = [];
     for (let i = 0; i < S.doc.pages.length; i++) {
-      const c = await pageForExport(S.doc.pages[i]);
+      const pb = await pageBytes(S.doc.pages[i]);
       const name = safeName(S.doc.name) + '-' + String(i + 1).padStart(2, '0') + '.jpg';
-      files.push({ name, data: await jpegBytes(c, 0.9) });
+      files.push({ name, data: pb.bytes });
       busy(true, 'كنوجد الصور… ' + (i + 1) + ' من ' + S.doc.pages.length, Math.round((i + 1) / S.doc.pages.length * 95));
       await nextFrame();
     }
@@ -1489,7 +1561,7 @@ async function runOcr() {
     for (let i = 0; i < total; i++) {
       busy(true, 'كنقرا الصفحة ' + (i + 1) + ' من ' + total, 20 + Math.round(i / total * 78));
       await nextFrame();
-      let c = await pageForExport(S.doc.pages[i]);
+      let c = await pageCanvasAt(S.doc.pages[i], 2400);
       const long = Math.max(c.width, c.height);
       if (long < 2400) {
         const up = document.createElement('canvas');
