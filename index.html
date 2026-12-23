@@ -1037,7 +1037,7 @@ function channelFrom(norm, ch, N) {
 
 /* ---------- deskew ---------- */
 function estimateSkew(canvas) {
-  const c = drawScaled(canvas, 480);
+  const c = drawScaled(canvas, 520);
   const w = c.width, h = c.height, N = w * h;
   const d = c.getContext('2d').getImageData(0, 0, w, h).data;
   const lum = new Float32Array(N);
@@ -1049,8 +1049,7 @@ function estimateSkew(canvas) {
   const thr = otsu(hist, N);
   const ink = new Uint8Array(N);
   for (let i = 0; i < N; i++) ink[i] = lum[i] < thr ? 1 : 0;
-  let best = 0, bestScore = -1;
-  for (let deg = -6; deg <= 6.01; deg += 0.5) {
+  const score = deg => {
     const a = deg * Math.PI / 180, sa = Math.sin(a), ca = Math.cos(a);
     const bins = new Float32Array(h + 2);
     for (let y = 0; y < h; y++) {
@@ -1066,14 +1065,76 @@ function estimateSkew(canvas) {
     m /= h;
     let v = 0;
     for (let i = 0; i < h; i++) { const q = bins[i] - m; v += q * q; }
+    return v;
+  };
+  let best = 0, bestScore = -1;
+  for (let deg = -15; deg <= 15.01; deg += 0.5) {
+    const v = score(deg);
     if (v > bestScore) { bestScore = v; best = deg; }
   }
-  return best;
+  for (let deg = best - 0.5; deg <= best + 0.5; deg += 0.1) {
+    const v = score(deg);
+    if (v > bestScore) { bestScore = v; best = deg; }
+  }
+  return Math.round(best * 10) / 10;
+}
+function cornerPatches(canvas) {
+  const ctx = canvas.getContext('2d');
+  const s = Math.max(8, Math.round(Math.min(canvas.width, canvas.height) * 0.06));
+  const out = [];
+  const spots = [[0, 0], [canvas.width - s, 0], [0, canvas.height - s], [canvas.width - s, canvas.height - s]];
+  for (const [x, y] of spots) {
+    const d = ctx.getImageData(x, y, s, s).data;
+    let sum = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) { sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; n++; }
+    out.push(sum / n);
+  }
+  return out;
+}
+function pageLevel(canvas) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  const x0 = Math.round(w * 0.3), y0 = Math.round(h * 0.3);
+  const ww = Math.max(4, Math.round(w * 0.4)), hh = Math.max(4, Math.round(h * 0.4));
+  const d = ctx.getImageData(x0, y0, ww, hh).data;
+  const lum = [];
+  for (let i = 0; i < d.length; i += 40) lum.push(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+  lum.sort((a, b) => a - b);
+  return lum[lum.length >> 1];
+}
+function wedgeScore(canvas) {
+  const corners = cornerPatches(canvas);
+  const paper = pageLevel(canvas);
+  const bad = corners.filter(v => v < paper * 0.55).length;
+  return { bad, corners: corners.map(v => Math.round(v)), paper: Math.round(paper) };
 }
 function deskewCanvas(canvas) {
-  const ang = estimateSkew(canvas);
-  if (Math.abs(ang) < 0.45) return canvas;
-  return trimWhite(rotateDeg(canvas, ang));
+  let ang = estimateSkew(canvas);
+  window.__skew = ang;
+  if (Math.abs(ang) < 0.3) { window.__skewAfter = 0; return canvas; }
+  const small = drawScaled(canvas, 600);
+  let dir = 1, bestResidual = Math.abs(ang);
+  for (const sgn of [1, -1]) {
+    const r = rotateDeg(small, sgn * ang);
+    const a = Math.abs(estimateSkew(r));
+    if (a < bestResidual) { bestResidual = a; dir = sgn; }
+  }
+  let out = rotateDeg(canvas, dir * ang);
+  let after = estimateSkew(out);
+  if (Math.abs(after) > 0.6) {
+    out = rotateDeg(out, after);
+    after = estimateSkew(out);
+  }
+  window.__skewAfter = after;
+  const rad = Math.abs(ang) * Math.PI / 180;
+  const dx = Math.ceil(out.height * Math.sin(rad) * 0.5) + 2;
+  const dy = Math.ceil(out.width * Math.sin(rad) * 0.5) + 2;
+  const nw = out.width - 2 * dx, nh = out.height - 2 * dy;
+  if (nw < out.width * 0.6 || nh < out.height * 0.6) return out;
+  const c2 = document.createElement('canvas');
+  c2.width = nw; c2.height = nh;
+  c2.getContext('2d').drawImage(out, dx, dy, nw, nh, 0, 0, nw, nh);
+  return c2;
 }
 </script>
 <script>
@@ -1592,6 +1653,18 @@ async function cropNext() {
     const c = S.srcCanvas;
     const px = S.quad.map(([x, y]) => [x * c.width, y * c.height]);
     S.warped = warpCanvas(c, px, 0) || c;
+    let shrink = 0;
+    while (shrink < 4) {
+      const wd = wedgeScore(S.warped);
+      if (wd.bad === 0) break;
+      const cx = S.quad.reduce((a, p) => a + p[0], 0) / 4;
+      const cy = S.quad.reduce((a, p) => a + p[1], 0) / 4;
+      S.quad = S.quad.map(p => [p[0] + (cx - p[0]) * 0.012, p[1] + (cy - p[1]) * 0.012]);
+      const px2 = S.quad.map(([x, y]) => [x * c.width, y * c.height]);
+      S.warped = warpCanvas(c, px2, 0) || S.warped;
+      shrink++;
+    }
+    S.wedge = wedgeScore(S.warped);
     S.base = null;
     openEnhance();
   } catch (e) {
@@ -1624,7 +1697,7 @@ function baseCanvas() {
   c.getContext('2d').drawImage(S.warped, 0, 0);
   if (S.rot) c = rotate90(c, S.rot);
   if (S.fine) c = rotateDeg(c, S.fine);
-  if (!S.page || S.page.deskew !== false) c = deskewCanvas(c);
+  if (!S.page || S.page.deskew !== false) { c = deskewCanvas(c); S.skew = window.__skew; }
   S.base = c;
   return c;
 }
@@ -1663,6 +1736,13 @@ function enhRotate() {
 }
 async function savePage() {
   if (!S.warped) return;
+  const wd0 = wedgeScore(baseCanvas());
+  if (wd0.bad > 0) {
+    toast('الحدود ماشي مضبوطة: كاين خلفية داخل الإطار. عاود جرّ الأركان.', 3200);
+    S.base = null;
+    openCrop();
+    return;
+  }
   busy(true, 'كنسجّل الصفحة بالدقة الكاملة…');
   await nextFrame();
   try {
