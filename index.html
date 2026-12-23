@@ -1,1 +1,1587 @@
-<!doctype html><meta charset=utf-8><title>warraq</title><h1>warraq</h1>
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f3d33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ورّاق">
+<meta name="description" content="ورّاق: سكانير ورق فالهاتف. تصوير، قص الحدود، تحسين، PDF، و OCR بالعربية والفرنسية والإنجليزية. بلا حساب، بلا علامة مائية، وبلا انترنت.">
+<title>ورّاق — سكانير ورق</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f3d33'/%3E%3Cpath d='M18 16h20l8 8v24H18z' fill='%23eaf3ef'/%3E%3Cpath d='M38 16v8h8' fill='%23bcd8cd'/%3E%3Cpath d='M24 32h16M24 38h16M24 44h10' stroke='%230f3d33' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f5f3ee; --card:#ffffff; --ink:#12211d; --muted:#6d7d78; --line:#e6e2d8;
+    --green:#0f3d33; --green2:#1a7a5f; --mint:#e7f2ec; --amber:#b9761a; --red:#bf3b2b;
+    --shadow:0 1px 2px rgba(18,33,29,.05), 0 8px 24px rgba(18,33,29,.06);
+    --r:20px; --tap:46px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0a100e; --card:#131d1a; --ink:#e9f1ec; --muted:#93a69f; --line:#233029;
+      --green:#0f3d33; --green2:#35a983; --mint:#16241f; --amber:#dfa23c; --red:#e0604f;
+      --shadow:0 1px 2px rgba(0,0,0,.45), 0 10px 28px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"SF Arabic","Geeza Pro",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,"Noto Naskh Arabic","Noto Sans Arabic",Tahoma,Arial,sans-serif;
+    font-size:16px; line-height:1.5; -webkit-font-smoothing:antialiased; touch-action:manipulation;
+    overscroll-behavior-y:none;
+  }
+  #app{max-width:560px;margin:0 auto;padding:0 14px calc(20px + env(safe-area-inset-bottom));min-height:100%}
+  h1,h2,h3,p{margin:0}
+  button{font-family:inherit;font-size:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+  input,textarea,select{font-family:inherit;font-size:inherit;color:inherit}
+  .hidden{display:none !important}
+
+  .top{padding:calc(12px + env(safe-area-inset-top)) 2px 8px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .brand{display:flex;align-items:center;gap:9px}
+  .brand .mark{width:34px;height:34px;border-radius:10px;background:var(--green);display:grid;place-items:center;flex:none}
+  .brand b{font-size:17px;letter-spacing:-.2px;display:block;line-height:1.15}
+  .brand small{display:block;color:var(--muted);font-size:11.5px;line-height:1.2}
+  .iconbtn{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:var(--muted);background:transparent;flex:none}
+  .iconbtn:active{background:var(--line)}
+
+  .hero{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:16px;margin:6px 0 16px}
+  .hero p{color:var(--muted);font-size:13.5px;margin-bottom:12px}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:var(--tap);border-radius:14px;font-weight:600;font-size:15.5px;padding:10px 14px}
+  .btn.primary{background:var(--green);color:#fff}
+  .btn.primary:active{background:var(--green2)}
+  .btn.ghost{background:var(--mint);color:var(--green);margin-top:9px}
+  .btn.line{background:transparent;border:1px solid var(--line);color:var(--ink)}
+  .btn.danger{background:transparent;color:var(--red);border:1px solid var(--line)}
+  .btn[disabled]{opacity:.5}
+
+  .sectitle{display:flex;align-items:center;justify-content:space-between;margin:18px 2px 10px}
+  .sectitle h2{font-size:14.5px;font-weight:700}
+  .sectitle span{font-size:12px;color:var(--muted)}
+
+  .doc{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:10px;margin-bottom:10px;width:100%;text-align:right}
+  .doc:active{transform:scale(.995)}
+  .doc .thumb{width:52px;height:66px;border-radius:8px;background:var(--mint);flex:none;object-fit:cover;border:1px solid var(--line)}
+  .doc .meta{flex:1;min-width:0}
+  .doc .meta b{display:block;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .doc .meta small{color:var(--muted);font-size:12px}
+  .doc .chev{color:var(--muted);flex:none}
+
+  .empty{text-align:center;color:var(--muted);font-size:13.5px;padding:26px 10px}
+  .empty svg{opacity:.5;margin-bottom:8px}
+
+  /* doc screen */
+  .dochead{display:flex;align-items:center;gap:10px;margin:4px 0 12px}
+  .dochead input{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 12px;font-size:16px;font-weight:600;min-width:0}
+  .pages{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+  @media (max-width:360px){.pages{grid-template-columns:repeat(2,1fr)}}
+  .page{position:relative;border-radius:12px;overflow:hidden;background:var(--card);box-shadow:var(--shadow);aspect-ratio:3/4}
+  .page img{width:100%;height:100%;object-fit:cover;display:block}
+  .page .num{position:absolute;top:6px;right:6px;background:rgba(15,61,51,.82);color:#fff;font-size:11px;min-width:20px;height:20px;border-radius:7px;display:grid;place-items:center;padding:0 5px}
+  .page .more{position:absolute;bottom:6px;left:6px;width:30px;height:30px;border-radius:9px;background:rgba(255,255,255,.94);color:var(--green);display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+  .page.add{display:grid;place-items:center;background:transparent;border:1.5px dashed var(--line);box-shadow:none;color:var(--muted);font-size:12.5px;gap:4px}
+
+  .actiongrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}
+  .actiongrid .btn{font-size:14.5px}
+
+  /* crop + enhance */
+  .stagewrap{position:relative;margin:2px 0 10px;border-radius:14px;overflow:hidden;background:#111;touch-action:none}
+  .stagewrap canvas{display:block;width:100%;height:auto}
+  #overlay{position:absolute;inset:0;width:100%;height:100%}
+  .handle{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;background:rgba(255,255,255,.92);border:2.5px solid var(--green2);box-shadow:0 2px 8px rgba(0,0,0,.35);touch-action:none}
+  .hint{font-size:12.5px;color:var(--muted);text-align:center;margin:0 4px 10px}
+  .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none;padding:9px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:13.5px;font-weight:600;color:var(--muted)}
+  .chip.on{background:var(--green);color:#fff;border-color:var(--green)}
+  .rowbtns{display:flex;gap:8px;margin-top:6px}
+  .rowbtns .btn{flex:1}
+
+  /* sheet */
+  .scrim{position:fixed;inset:0;background:rgba(8,16,14,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+  .sheet{background:var(--card);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.25);max-height:88vh;overflow:auto}
+  .sheet h3{font-size:16px;margin-bottom:4px}
+  .sheet .sub{color:var(--muted);font-size:12.5px;margin-bottom:12px}
+  .sheet .opt{display:flex;align-items:center;gap:10px;width:100%;padding:13px 4px;border-bottom:1px solid var(--line);font-size:15px;text-align:right}
+  .sheet .opt:last-of-type{border-bottom:0}
+  .sheet .opt.red{color:var(--red)}
+  .sheet .opt .ico{width:26px;text-align:center;color:var(--muted);flex:none}
+
+  #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));background:#12211d;color:#fff;padding:10px 16px;border-radius:12px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60;max-width:90vw;text-align:center}
+  #toast.on{opacity:1}
+
+  #busy{position:fixed;inset:0;background:rgba(245,243,238,.82);backdrop-filter:blur(2px);z-index:70;display:grid;place-items:center}
+  @media (prefers-color-scheme: dark){#busy{background:rgba(10,16,14,.85)}}
+  .busybox{background:var(--card);border-radius:16px;padding:18px 22px;box-shadow:var(--shadow);text-align:center;min-width:190px}
+  .busybox .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:10px}
+  .busybox .bar i{display:block;height:100%;width:0;background:var(--green2);transition:width .25s}
+  .busybox p{font-size:13.5px;color:var(--muted)}
+  .spin{width:22px;height:22px;border:3px solid var(--line);border-top-color:var(--green2);border-radius:50%;margin:0 auto 8px;animation:sp .8s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+
+  /* OCR */
+  .ocrtext{width:100%;min-height:240px;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card);font-size:15px;line-height:1.75;resize:vertical}
+  .langchips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+
+  /* help */
+  .help h2{font-size:16px;margin:18px 0 8px}
+  .help p,.help li{font-size:14.5px;color:var(--ink);line-height:1.75}
+  .help ul{padding-inline-start:20px;margin:6px 0}
+  .help .card{background:var(--card);border-radius:14px;padding:14px;box-shadow:var(--shadow);margin-bottom:10px}
+  .help .muted{color:var(--muted);font-size:13px}
+  .help table{width:100%;border-collapse:collapse;font-size:13.5px}
+  .help td{padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+  .help td:first-child{color:var(--muted);white-space:nowrap;padding-inline-end:10px}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header class="top">
+    <div class="brand">
+      <span class="mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 3h8l5 5v13H6z" fill="#eaf3ef"/><path d="M14 3v5h5" fill="#b9d6ca"/><path d="M9 12h7M9 15.5h7M9 19h4" stroke="#0f3d33" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+      <div><b>ورّاق</b><small>سكانير الورق فجيبك</small></div>
+    </div>
+    <button class="iconbtn" id="btnHelp" aria-label="الدليل">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .9-1 1.6v.3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="12" cy="17" r="1.1" fill="currentColor"/></svg>
+    </button>
+  </header>
+
+  <!-- HOME -->
+  <main id="sHome" class="screen">
+    <div class="hero">
+      <p>صوّر الورقة، ورّاق كيقص الحدود، كيصلّح الضو، وكيعطيك PDF نقي — بلا علامة مائية وبلا حساب.</p>
+      <button class="btn primary" id="btnCam">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.7l1.1-1.6h5.4L14.8 6h1.7A2.5 2.5 0 0 1 19 8.5v8A2.5 2.5 0 0 1 16.5 19h-11A2.5 2.5 0 0 1 3 16.5z" stroke="#fff" stroke-width="1.6"/><circle cx="11" cy="12.3" r="3.1" stroke="#fff" stroke-width="1.6"/></svg>
+        صوّر ورقة
+      </button>
+      <button class="btn ghost" id="btnLib">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M3 16l4.5-4.5 3.5 3.5 3-3L21 16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8.2" cy="9.4" r="1.3" fill="currentColor"/></svg>
+        من المعرض
+      </button>
+    </div>
+
+    <div class="sectitle"><h2>الوثائق</h2><span id="docCount"></span></div>
+    <div id="docs"></div>
+    <div id="homeEmpty" class="empty hidden">
+      <svg width="46" height="46" viewBox="0 0 24 24" fill="none"><path d="M6 3h8l5 5v13H6z" stroke="currentColor" stroke-width="1.4"/><path d="M14 3v5h5" stroke="currentColor" stroke-width="1.4"/></svg>
+      <div>ما كاين حتى وثيقة. دوس على «صوّر ورقة» باش تبدا.</div>
+    </div>
+  </main>
+
+  <!-- DOCUMENT -->
+  <main id="sDoc" class="screen hidden">
+    <div class="dochead">
+      <button class="iconbtn" id="btnDocBack" aria-label="رجع">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <input id="docName" type="text" placeholder="سمّي الوثيقة" maxlength="60">
+    </div>
+    <div class="pages" id="pages"></div>
+    <div class="actiongrid">
+      <button class="btn primary" id="btnAddPage">زيد صفحة</button>
+      <button class="btn line" id="btnExportPdf">تصدير PDF</button>
+      <button class="btn line" id="btnExportJpg">تحميل JPG</button>
+      <button class="btn line" id="btnOcr">نص OCR</button>
+    </div>
+    <div style="height:10px"></div>
+    <button class="btn danger" id="btnDelDoc">حذف الوثيقة</button>
+    <div style="height:14px"></div>
+  </main>
+
+  <!-- CROP -->
+  <main id="sCrop" class="screen hidden">
+    <div class="stagewrap" id="cropStage">
+      <canvas id="cropCanvas"></canvas>
+      <svg id="overlay" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+      <div id="handles"></div>
+    </div>
+    <p class="hint">جرّ الأركان الأربعة على حدود الورقة، ومن بعد دوس «التالي».</p>
+    <div class="rowbtns">
+      <button class="btn line" id="btnAutoDetect">كشف تلقائي</button>
+      <button class="btn line" id="btnCropRotate">دوران</button>
+    </div>
+    <div class="rowbtns">
+      <button class="btn primary" id="btnCropNext">التالي</button>
+    </div>
+    <div style="height:14px"></div>
+  </main>
+
+  <!-- ENHANCE -->
+  <main id="sEnh" class="screen hidden">
+    <div class="stagewrap" style="background:#fff">
+      <canvas id="enhCanvas"></canvas>
+    </div>
+    <div class="chips" id="filterChips"></div>
+    <p class="hint" id="enhHint">اختار الشكل اللي كيبان بيه النص واضح.</p>
+    <div class="rowbtns">
+      <button class="btn line" id="btnEnhCrop">تعديل الحدود</button>
+      <button class="btn line" id="btnEnhRotate">دوران</button>
+    </div>
+    <div class="rowbtns">
+      <button class="btn primary" id="btnEnhSave">حفظ الصفحة</button>
+    </div>
+    <div style="height:14px"></div>
+  </main>
+
+  <!-- OCR -->
+  <main id="sOcr" class="screen hidden">
+    <div class="dochead">
+      <button class="iconbtn" id="btnOcrBack" aria-label="رجع">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <h2 style="font-size:17px">استخراج النص (OCR)</h2>
+    </div>
+    <div class="langchips" id="ocrLangs"></div>
+    <div class="rowbtns" style="margin-bottom:10px">
+      <button class="btn primary" id="btnOcrRun">شغّل OCR</button>
+    </div>
+    <textarea id="ocrOut" class="ocrtext" dir="auto" placeholder="النص المستخرج كيبان هنا، وتقدر تنسخو."></textarea>
+    <div class="rowbtns">
+      <button class="btn line" id="btnOcrCopy">نسخ النص</button>
+      <button class="btn line" id="btnOcrTxt">تحميل .txt</button>
+    </div>
+    <p class="hint" style="margin-top:10px">OCR كيخدم فالهاتف ديالك بوحدو. أول مرة كينزّل موديلات اللغة (مرة وحدة)، من بعد كيخدم بلا انترنت.</p>
+    <div style="height:14px"></div>
+  </main>
+
+  <!-- HELP -->
+  <main id="sHelp" class="screen hidden help">
+    <div class="dochead">
+      <button class="iconbtn" id="btnHelpBack" aria-label="رجع">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <h2 style="font-size:17px">كيفاش كيخدم ورّاق</h2>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">من التصوير حتى PDF ف 4 خطوات</h2>
+      <ul>
+        <li><b>1. صوّر:</b> دوس «صوّر ورقة» (ولا «من المعرض» إلا كانت الصورة موجودة).</li>
+        <li><b>2. صحّح الحدود:</b> جرّ الأركان الأربعة على حدود الورقة. كشف تلقائي كيعاونك.</li>
+        <li><b>3. حسّن:</b> اختار «ملون»، «رمادي»، «أبيض وأسود» ولا «ورق نقي»، ومن بعد «حفظ الصفحة».</li>
+        <li><b>4. صدّر:</b> من الوثيقة دوس «تصدير PDF» ولا «تحميل JPG». OCR كيعطيك النص باش تنسخو.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">شنو كيدير خير من CamScanner</h2>
+      <table>
+        <tr><td>الثمن</td><td>مجاني كامل. CamScanner Premium كيوصل لـ 9.99$ فالشهر ولا 59.99$ فالعام.</td></tr>
+        <tr><td>العلامة المائية</td><td>ما كايناش. CamScanner كيحط «Scanned by CamScanner» فالنسخة المجانية.</td></tr>
+        <tr><td>الإعلانات</td><td>صفر إعلانات وصفر نوافذ منبثقة.</td></tr>
+        <tr><td>الخصوصية</td><td>الصور والوثائق كيبقاو فالهاتف ديالك بوحدهم (IndexedDB). ما كاين حتى رفع للسيرفر، وما كاين حتى حساب.</td></tr>
+        <tr><td>OCR</td><td>بلا حدود فالصفحات، وبثلاث لغات (عربية/فرنسية/إنجليزية) فصفحة وحدة، وكيخدم بلا انترنت من بعد أول مرة.</td></tr>
+        <tr><td>السرعة</td><td>معالجة الصورة كاملة فالمتصفح ديالك، بلا انتظار تحميل ولا طابور سيرفر.</td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">شنو ما كيديرش (بالصح)</h2>
+      <ul>
+        <li>ما كاينش كاميرا مباشرة فوسط التطبيق: التصوير كيتحل بكاميرا الهاتف، وكتقدر تصوّر صفحة ورا صفحة فنفس الوثيقة.</li>
+        <li>ما كاينش OCR فوسط PDF (طبقة نص قابلة للبحث داخل الملف). النص كيبان فالتطبيق، تقدر تنسخو وتحمّلو كـ .txt.</li>
+        <li>ما كاينش سكان لمستندات ملونة معقدة بحال الصور الفوتوغرافية بجودة سكانير احترافي؛ هاد التطبيق موجّه للورق والمستندات.</li>
+        <li>ما كاينش مزامنة سحابية ولا حساب: إلا مسحت التطبيق ولا داتا المتصفح، الوثائق كيمشيو. صدّر اللي بغيت تحفظو.</li>
+        <li>ما كاينش تحويل Word/Excel ولا تعديل PDF موجود (دمج، تقسيم، توقيع).</li>
+        <li>ما كاينش كشف تلقائي مثالي فكل الحالات: إلا كان الضو ضعيف ولا الورقة والطابلة بحال بحال، صحّح الأركان بيدك.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">نصيحة سريعة</h2>
+      <p class="muted">ضو طبيعي، الورقة مفروشة على سطح غامق، والهاتف موازي للورقة. من بعد «ورق نقي» كيعطي أحسن نتيجة للورق المطبوع.</p>
+    </div>
+    <div style="height:14px"></div>
+  </main>
+
+  <input type="file" id="fileCam" accept="image/*" capture="environment" class="hidden">
+  <input type="file" id="fileLib" accept="image/*" multiple class="hidden">
+
+  <div id="sheet" class="scrim hidden"><div class="sheet" id="sheetBody"></div></div>
+  <div id="toast"></div>
+  <div id="busy" class="hidden"><div class="busybox"><div class="spin"></div><p id="busyText">شوية…</p><div class="bar"><i id="busyBar"></i></div></div></div>
+</div>
+<script>
+'use strict';
+/* ---------- tiny helpers ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+let toastT = 0;
+function toast(msg, ms = 2200) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms);
+}
+function busy(on, text, pct) {
+  const b = $('#busy');
+  if (!on) { b.classList.add('hidden'); return; }
+  $('#busyText').textContent = text || 'شوية…';
+  $('#busyBar').style.width = (pct == null ? 0 : pct) + '%';
+  b.classList.remove('hidden');
+}
+function fmtDate(ts) {
+  try { return new Date(ts).toLocaleDateString('ar-MA', { day: 'numeric', month: 'long', year: 'numeric' }); }
+  catch (e) { return new Date(ts).toLocaleDateString(); }
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+/* ---------- storage (IndexedDB, device only) ---------- */
+const DB = {
+  _p: null,
+  open() {
+    if (this._p) return this._p;
+    this._p = new Promise((res, rej) => {
+      const rq = indexedDB.open('warraq', 1);
+      rq.onupgradeneeded = e => {
+        const d = e.target.result;
+        if (!d.objectStoreNames.contains('docs')) d.createObjectStore('docs', { keyPath: 'id' });
+        if (!d.objectStoreNames.contains('blobs')) d.createObjectStore('blobs');
+      };
+      rq.onsuccess = () => res(rq.result);
+      rq.onerror = () => rej(rq.error);
+    });
+    return this._p;
+  },
+  async _run(store, mode, fn) {
+    const db = await this.open();
+    return new Promise((res, rej) => {
+      const tx = db.transaction(store, mode);
+      const req = fn(tx.objectStore(store));
+      tx.oncomplete = () => res(req ? req.result : undefined);
+      tx.onerror = () => rej(tx.error);
+      tx.onabort = () => rej(tx.error);
+    });
+  },
+  get(store, key) { return this._run(store, 'readonly', os => os.get(key)); },
+  put(store, val, key) { return this._run(store, 'readwrite', os => key === undefined ? os.put(val) : os.put(val, key)); },
+  del(store, key) { return this._run(store, 'readwrite', os => os.delete(key)); },
+  all(store) { return this._run(store, 'readonly', os => os.getAll()); }
+};
+const putBlob = (key, blob) => DB.put('blobs', blob, key);
+const getBlob = key => DB.get('blobs', key);
+const delBlob = key => DB.del('blobs', key);
+
+/* ---------- image basics ---------- */
+async function bitmapFrom(src) {
+  try { return await createImageBitmap(src, { imageOrientation: 'from-image' }); }
+  catch (e) { return await createImageBitmap(src); }
+}
+function drawScaled(bmp, maxSide) {
+  let w = bmp.width, h = bmp.height;
+  const s = Math.min(1, maxSide / Math.max(w, h));
+  w = Math.max(1, Math.round(w * s)); h = Math.max(1, Math.round(h * s));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  x.drawImage(bmp, 0, 0, w, h);
+  return c;
+}
+const canvasToBlob = (c, type = 'image/jpeg', q = 0.9) =>
+  new Promise(r => c.toBlob(r, type, q));
+async function blobToCanvas(blob, maxSide = 2400) {
+  const bmp = await bitmapFrom(blob);
+  const c = drawScaled(bmp, maxSide);
+  if (bmp.close) bmp.close();
+  return c;
+}
+function rotate90(canvas, turns) {
+  turns = ((turns % 4) + 4) % 4;
+  if (!turns) return canvas;
+  let src = canvas;
+  for (let i = 0; i < turns; i++) {
+    const c = document.createElement('canvas');
+    c.width = src.height; c.height = src.width;
+    const x = c.getContext('2d');
+    x.translate(c.width / 2, c.height / 2);
+    x.rotate(Math.PI / 2);
+    x.drawImage(src, -src.width / 2, -src.height / 2);
+    src = c;
+  }
+  return src;
+}
+function rotateDeg(canvas, deg, fill = '#ffffff') {
+  if (!deg) return canvas;
+  const rad = deg * Math.PI / 180;
+  const sin = Math.abs(Math.sin(rad)), cos = Math.abs(Math.cos(rad));
+  const w = Math.ceil(canvas.width * cos + canvas.height * sin);
+  const h = Math.ceil(canvas.width * sin + canvas.height * cos);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  x.fillStyle = fill; x.fillRect(0, 0, w, h);
+  x.translate(w / 2, h / 2); x.rotate(rad);
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(canvas, -canvas.width / 2, -canvas.height / 2);
+  return c;
+}
+function trimWhite(canvas, tol = 246, pad = 0.012) {
+  const w = canvas.width, h = canvas.height;
+  const ctx = canvas.getContext('2d');
+  const d = ctx.getImageData(0, 0, w, h).data;
+  let minX = w, minY = h, maxX = -1, maxY = -1;
+  const step = Math.max(1, Math.round(Math.min(w, h) / 700));
+  for (let y = 0; y < h; y += step) {
+    for (let x = 0; x < w; x += step) {
+      const i = (y * w + x) * 4;
+      if (d[i] < tol || d[i + 1] < tol || d[i + 2] < tol) {
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (maxX < 0) return canvas;
+  const px = Math.round((maxX - minX) * pad), py = Math.round((maxY - minY) * pad);
+  minX = clamp(minX - px, 0, w - 2); minY = clamp(minY - py, 0, h - 2);
+  maxX = clamp(maxX + px, 1, w - 1); maxY = clamp(maxY + py, 1, h - 1);
+  const nw = maxX - minX, nh = maxY - minY;
+  if (nw < w * 0.35 || nh < h * 0.35) return canvas;
+  const c = document.createElement('canvas'); c.width = nw; c.height = nh;
+  c.getContext('2d').drawImage(canvas, minX, minY, nw, nh, 0, 0, nw, nh);
+  return c;
+}
+
+/* ---------- homography + perspective flatten ---------- */
+function solveLinear(A, B, n) {
+  for (let i = 0; i < n; i++) {
+    let p = i;
+    for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r;
+    if (Math.abs(A[p][i]) < 1e-12) return null;
+    const tA = A[i]; A[i] = A[p]; A[p] = tA;
+    const tB = B[i]; B[i] = B[p]; B[p] = tB;
+    for (let r = 0; r < n; r++) {
+      if (r === i) continue;
+      const f = A[r][i] / A[i][i];
+      if (!f) continue;
+      for (let c = i; c < n; c++) A[r][c] -= f * A[i][c];
+      B[r] -= f * B[i];
+    }
+  }
+  return B.map((v, i) => v / A[i][i]);
+}
+function homography(from, to) {
+  const A = [], B = [];
+  for (let i = 0; i < 4; i++) {
+    const x = from[i][0], y = from[i][1], u = to[i][0], v = to[i][1];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); B.push(u);
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); B.push(v);
+  }
+  return solveLinear(A, B, 8);
+}
+function warpCanvas(srcCanvas, quad, maxSide = 2000) {
+  const d01 = dist(quad[0], quad[1]), d12 = dist(quad[1], quad[2]);
+  const d23 = dist(quad[2], quad[3]), d30 = dist(quad[3], quad[0]);
+  let W = (d01 + d23) / 2, H = (d12 + d30) / 2;
+  const s = Math.min(1, maxSide / Math.max(W, H));
+  W = Math.max(40, Math.round(W * s)); H = Math.max(40, Math.round(H * s));
+  const dst = [[0, 0], [W, 0], [W, H], [0, H]];
+  const h = homography(dst, quad);
+  if (!h) return null;
+  const sw = srcCanvas.width, sh = srcCanvas.height;
+  const srcCtx = srcCanvas.getContext('2d');
+  const sImg = srcCtx.getImageData(0, 0, sw, sh);
+  const sd = sImg.data;
+  const out = document.createElement('canvas'); out.width = W; out.height = H;
+  const octx = out.getContext('2d');
+  const oImg = octx.createImageData(W, H);
+  const od = oImg.data;
+  const h0 = h[0], h1 = h[1], h2 = h[2], h3 = h[3], h4 = h[4], h5 = h[5], h6 = h[6], h7 = h[7];
+  for (let y = 0; y < H; y++) {
+    let num_u = h1 * y + h2, num_v = h4 * y + h5, den = h7 * y + 1;
+    let o = y * W * 4;
+    for (let x = 0; x < W; x++) {
+      let u = num_u / (den || 1e-9);
+      let v = num_v / (den || 1e-9);
+      num_u += h0; num_v += h3; den += h6;
+      if (u < 0) u = 0; else if (u > sw - 1.001) u = sw - 1.001;
+      if (v < 0) v = 0; else if (v > sh - 1.001) v = sh - 1.001;
+      const x0 = u | 0, y0 = v | 0, x1 = x0 + 1, y1 = y0 + 1;
+      const fx = u - x0, fy = v - y0;
+      const i00 = (y0 * sw + x0) * 4, i10 = (y0 * sw + x1) * 4;
+      const i01 = (y1 * sw + x0) * 4, i11 = (y1 * sw + x1) * 4;
+      const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+      od[o] = sd[i00] * w00 + sd[i10] * w10 + sd[i01] * w01 + sd[i11] * w11;
+      od[o + 1] = sd[i00 + 1] * w00 + sd[i10 + 1] * w10 + sd[i01 + 1] * w01 + sd[i11 + 1] * w11;
+      od[o + 2] = sd[i00 + 2] * w00 + sd[i10 + 2] * w10 + sd[i01 + 2] * w01 + sd[i11 + 2] * w11;
+      od[o + 3] = 255;
+      o += 4;
+    }
+  }
+  octx.putImageData(oImg, 0, 0);
+  return out;
+}
+</script>
+<script>
+'use strict';
+/* ---------- page-edge auto detection ---------- */
+function otsu(hist, N) {
+  let sum = 0;
+  for (let t = 0; t < 256; t++) sum += t * hist[t];
+  let sumB = 0, wB = 0, best = -1, thr = 128;
+  for (let t = 0; t < 256; t++) {
+    wB += hist[t];
+    if (!wB) continue;
+    const wF = N - wB;
+    if (!wF) break;
+    sumB += t * hist[t];
+    const mB = sumB / wB, mF = (sum - sumB) / wF;
+    const between = wB * wF * (mB - mF) * (mB - mF);
+    if (between > best) { best = between; thr = t; }
+  }
+  return thr;
+}
+function hullOf(pts) {
+  const p = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (p.length < 3) return p;
+  const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower = [];
+  for (const q of p) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], q) <= 0) lower.pop();
+    lower.push(q);
+  }
+  const upper = [];
+  for (let i = p.length - 1; i >= 0; i--) {
+    const q = p[i];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], q) <= 0) upper.pop();
+    upper.push(q);
+  }
+  lower.pop(); upper.pop();
+  return lower.concat(upper);
+}
+function fitLine(pts) {
+  let mx = 0, my = 0;
+  for (const p of pts) { mx += p[0]; my += p[1]; }
+  mx /= pts.length; my /= pts.length;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (const p of pts) {
+    const dx = p[0] - mx, dy = p[1] - my;
+    sxx += dx * dx; syy += dy * dy; sxy += dx * dy;
+  }
+  const theta = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  return { p: [mx, my], d: [Math.cos(theta), Math.sin(theta)] };
+}
+function lineCut(a, b) {
+  const [x1, y1] = a.p, [dx1, dy1] = a.d, [x2, y2] = b.p, [dx2, dy2] = b.d;
+  const det = dx1 * -dy2 - dy1 * -dx2;
+  if (Math.abs(det) < 1e-9) return null;
+  const rx = x2 - x1, ry = y2 - y1;
+  const t = (rx * -dy2 - ry * -dx2) / det;
+  return [x1 + dx1 * t, y1 + dy1 * t];
+}
+function detectQuad(srcCanvas) {
+  const c = drawScaled(srcCanvas, 340);
+  const w = c.width, h = c.height, N = w * h;
+  const d = c.getContext('2d').getImageData(0, 0, w, h).data;
+  const lum = new Float32Array(N);
+  const hist = new Float64Array(256);
+  for (let i = 0; i < N; i++) {
+    const v = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+    lum[i] = v; hist[v | 0]++;
+  }
+  const thr = otsu(hist, N);
+  let above = 0, sA = 0, sB = 0;
+  for (let i = 0; i < N; i++) { if (lum[i] > thr) { above++; sA += lum[i]; } else sB += lum[i]; }
+  const frac = above / N;
+  if (frac < 0.06 || frac > 0.97) return null;
+  const paperBright = (sA / Math.max(1, above)) >= (sB / Math.max(1, N - above));
+  let mask = new Uint8Array(N);
+  for (let i = 0; i < N; i++) mask[i] = (paperBright ? lum[i] > thr : lum[i] <= thr) ? 1 : 0;
+  /* denoise: 3x3 majority, twice */
+  for (let pass = 0; pass < 2; pass++) {
+    const m2 = new Uint8Array(N);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let s = 0, n = 0;
+        for (let dy = -1; dy <= 1; dy++) {
+          const yy = y + dy; if (yy < 0 || yy >= h) continue;
+          for (let dx = -1; dx <= 1; dx++) {
+            const xx = x + dx; if (xx < 0 || xx >= w) continue;
+            s += mask[yy * w + xx]; n++;
+          }
+        }
+        m2[y * w + x] = s * 2 > n ? 1 : 0;
+      }
+    }
+    mask = m2;
+  }
+  /* largest connected component */
+  const seen = new Uint8Array(N);
+  let bestPts = null, bestArea = 0;
+  const stack = new Int32Array(N);
+  for (let i = 0; i < N; i++) {
+    if (!mask[i] || seen[i]) continue;
+    let sp = 0, area = 0;
+    const pts = [];
+    stack[sp++] = i; seen[i] = 1;
+    while (sp) {
+      const q = stack[--sp]; area++;
+      const qx = q % w, qy = (q - qx) / w;
+      if ((area & 3) === 0) pts.push([qx, qy]);
+      if (qx > 0 && mask[q - 1] && !seen[q - 1]) { seen[q - 1] = 1; stack[sp++] = q - 1; }
+      if (qx < w - 1 && mask[q + 1] && !seen[q + 1]) { seen[q + 1] = 1; stack[sp++] = q + 1; }
+      if (qy > 0 && mask[q - w] && !seen[q - w]) { seen[q - w] = 1; stack[sp++] = q - w; }
+      if (qy < h - 1 && mask[q + w] && !seen[q + w]) { seen[q + w] = 1; stack[sp++] = q + w; }
+    }
+    if (area > bestArea) { bestArea = area; bestPts = pts; }
+  }
+  if (!bestPts || bestPts.length < 12) return null;
+  const areaFrac = bestArea / N;
+  if (areaFrac < 0.12 || areaFrac > 0.96) return null;
+  const hull = hullOf(bestPts);
+  if (hull.length < 8) return null;
+  let tl = null, br = null, tr = null, bl = null;
+  let mSum = 1e9, pSum = -1e9, mDif = -1e9, pDif = 1e9;
+  for (const p of hull) {
+    const s = p[0] + p[1], dd = p[0] - p[1];
+    if (s < mSum) { mSum = s; tl = p; }
+    if (s > pSum) { pSum = s; br = p; }
+    if (dd > mDif) { mDif = dd; tr = p; }
+    if (dd < pDif) { pDif = dd; bl = p; }
+  }
+  const tol = Math.max(w, h) * 0.05;
+  const near = (a, b) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+    const nx = -dy / L, ny = dx / L;
+    const sel = [];
+    for (const p of hull) {
+      const dd = Math.abs((p[0] - a[0]) * nx + (p[1] - a[1]) * ny);
+      const t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (L * L);
+      if (dd < tol && t > -0.03 && t < 1.03) sel.push(p);
+    }
+    return sel.length >= 6 ? fitLine(sel) : null;
+  };
+  const Lt = near(tl, tr), Rt = near(tr, br), Lb = near(bl, br), Lf = near(tl, bl);
+  let quad = [tl, tr, br, bl];
+  if (Lt && Rt && Lb && Lf) {
+    const c1 = lineCut(Lt, Lf), c2 = lineCut(Lt, Rt), c3 = lineCut(Lb, Rt), c4 = lineCut(Lb, Lf);
+    if (c1 && c2 && c3 && c4) {
+      const cand = [c1, c2, c3, c4];
+      const ok = cand.every(p => p[0] > -w * 0.15 && p[0] < w * 1.15 && p[1] > -h * 0.15 && p[1] < h * 1.15);
+      if (ok) quad = cand;
+    }
+  }
+  return quad.map(p => [clamp(p[0] / w, 0, 1), clamp(p[1] / h, 0, 1)]);
+}
+function defaultQuad() { return [[0.04, 0.04], [0.96, 0.04], [0.96, 0.96], [0.04, 0.96]]; }
+
+/* ---------- enhancement ---------- */
+function integralOf(src, w, h) {
+  const out = new Float32Array((w + 1) * (h + 1));
+  for (let y = 0; y < h; y++) {
+    let row = 0;
+    const o1 = (y + 1) * (w + 1), o0 = y * (w + 1);
+    for (let x = 0; x < w; x++) {
+      row += src[y * w + x];
+      out[o1 + x + 1] = out[o0 + x + 1] + row;
+    }
+  }
+  return out;
+}
+function boxMean(integ, w, h, r) {
+  const out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    const y0 = Math.max(0, y - r), y1 = Math.min(h - 1, y + r);
+    for (let x = 0; x < w; x++) {
+      const x0 = Math.max(0, x - r), x1 = Math.min(w - 1, x + r);
+      const a = integ[y0 * (w + 1) + x0], b = integ[y0 * (w + 1) + x1 + 1];
+      const c = integ[(y1 + 1) * (w + 1) + x0], d = integ[(y1 + 1) * (w + 1) + x1 + 1];
+      out[y * w + x] = (d - b - c + a) / ((x1 - x0 + 1) * (y1 - y0 + 1));
+    }
+  }
+  return out;
+}
+function percentileStretch(arr, n) {
+  const hist = new Float64Array(256);
+  for (let i = 0; i < n; i++) hist[clamp(arr[i], 0, 255) | 0]++;
+  let lo = 0, hi = 255, acc = 0;
+  const p1 = n * 0.012, p99 = n * 0.988;
+  for (let t = 0; t < 256; t++) { acc += hist[t]; if (acc >= p1) { lo = t; break; } }
+  acc = 0;
+  for (let t = 0; t < 256; t++) { acc += hist[t]; if (acc >= p99) { hi = t; break; } }
+  if (hi - lo < 20) return [1, 0];
+  const k = 255 / (hi - lo);
+  return [k, -lo * k];
+}
+function enhanceCanvas(canvas, mode) {
+  const w = canvas.width, h = canvas.height, N = w * h;
+  const ctx = canvas.getContext('2d');
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  const R = new Float32Array(N), G = new Float32Array(N), B = new Float32Array(N);
+  for (let i = 0; i < N; i++) { R[i] = d[i * 4]; G[i] = d[i * 4 + 1]; B[i] = d[i * 4 + 2]; }
+  const r = Math.max(8, Math.round(Math.min(w, h) / 11));
+  const bgR = boxMean(integralOf(R, w, h), w, h, r);
+  const bgG = boxMean(integralOf(G, w, h), w, h, r);
+  const bgB = boxMean(integralOf(B, w, h), w, h, r);
+  const norm = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const kR = 255 / Math.max(18, bgR[i]), kG = 255 / Math.max(18, bgG[i]), kB = 255 / Math.max(18, bgB[i]);
+    norm[i * 3] = clamp(R[i] * kR, 0, 255);
+    norm[i * 3 + 1] = clamp(G[i] * kG, 0, 255);
+    norm[i * 3 + 2] = clamp(B[i] * kB, 0, 255);
+  }
+  const lumN = new Float32Array(N);
+  for (let i = 0; i < N; i++) lumN[i] = 0.299 * norm[i * 3] + 0.587 * norm[i * 3 + 1] + 0.114 * norm[i * 3 + 2];
+
+  if (mode === 'bw') {
+    const wb = Math.max(15, Math.round(Math.min(w, h) / 22));
+    const I1 = integralOf(lumN, w, h);
+    const sq = new Float32Array(N);
+    for (let i = 0; i < N; i++) sq[i] = lumN[i] * lumN[i];
+    const I2 = integralOf(sq, w, h);
+    const mean = boxMean(I1, w, h, wb);
+    const mean2 = boxMean(I2, w, h, wb);
+    const k = 0.24, Rr = 128;
+    for (let i = 0; i < N; i++) {
+      const m = mean[i];
+      const sd = Math.sqrt(Math.max(0, mean2[i] - m * m));
+      const t = m * (1 + k * (sd / Rr - 1));
+      const v = lumN[i] > t ? 255 : 0;
+      d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v;
+    }
+    ctx.putImageData(img, 0, 0);
+    return canvas;
+  }
+  if (mode === 'gray') {
+    const [kk, bb] = percentileStretch(lumN, N);
+    for (let i = 0; i < N; i++) {
+      let v = clamp(lumN[i] * kk + bb, 0, 255);
+      v = 255 * Math.pow(v / 255, 0.94);
+      d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v;
+    }
+    ctx.putImageData(img, 0, 0);
+    return canvas;
+  }
+  const strong = mode === 'clean';
+  const g = strong ? 1.14 : 1.0;
+  const white = strong ? 0.90 : 0.965;
+  const [kR, bR] = percentileStretch(channelFrom(norm, 0, N), N);
+  const [kG, bG] = percentileStretch(channelFrom(norm, 1, N), N);
+  const [kB, bB] = percentileStretch(channelFrom(norm, 2, N), N);
+  const sat = strong ? 0.82 : 1.06;
+  for (let i = 0; i < N; i++) {
+    let rr = clamp(norm[i * 3] * kR + bR, 0, 255);
+    let gg = clamp(norm[i * 3 + 1] * kG + bG, 0, 255);
+    let bb = clamp(norm[i * 3 + 2] * kB + bB, 0, 255);
+    rr = 255 * Math.pow(rr / 255, g) / white;
+    gg = 255 * Math.pow(gg / 255, g) / white;
+    bb = 255 * Math.pow(bb / 255, g) / white;
+    const l = 0.299 * rr + 0.587 * gg + 0.114 * bb;
+    d[i * 4] = clamp(l + (rr - l) * sat, 0, 255);
+    d[i * 4 + 1] = clamp(l + (gg - l) * sat, 0, 255);
+    d[i * 4 + 2] = clamp(l + (bb - l) * sat, 0, 255);
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
+function channelFrom(norm, ch, N) {
+  const out = new Float32Array(N);
+  for (let i = 0; i < N; i++) out[i] = norm[i * 3 + ch];
+  return out;
+}
+
+/* ---------- deskew ---------- */
+function estimateSkew(canvas) {
+  const c = drawScaled(canvas, 480);
+  const w = c.width, h = c.height, N = w * h;
+  const d = c.getContext('2d').getImageData(0, 0, w, h).data;
+  const lum = new Float32Array(N);
+  const hist = new Float64Array(256);
+  for (let i = 0; i < N; i++) {
+    const v = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+    lum[i] = v; hist[v | 0]++;
+  }
+  const thr = otsu(hist, N);
+  const ink = new Uint8Array(N);
+  for (let i = 0; i < N; i++) ink[i] = lum[i] < thr ? 1 : 0;
+  let best = 0, bestScore = -1;
+  for (let deg = -6; deg <= 6.01; deg += 0.5) {
+    const a = deg * Math.PI / 180, sa = Math.sin(a), ca = Math.cos(a);
+    const bins = new Float32Array(h + 2);
+    for (let y = 0; y < h; y++) {
+      const base = y * w;
+      for (let x = 0; x < w; x++) {
+        if (!ink[base + x]) continue;
+        const yy = Math.round(-x * sa + y * ca) + (h >> 1);
+        if (yy >= 0 && yy < h) bins[yy]++;
+      }
+    }
+    let m = 0;
+    for (let i = 0; i < h; i++) m += bins[i];
+    m /= h;
+    let v = 0;
+    for (let i = 0; i < h; i++) { const q = bins[i] - m; v += q * q; }
+    if (v > bestScore) { bestScore = v; best = deg; }
+  }
+  return best;
+}
+function deskewCanvas(canvas) {
+  const ang = estimateSkew(canvas);
+  if (Math.abs(ang) < 0.45) return canvas;
+  return trimWhite(rotateDeg(canvas, ang));
+}
+</script>
+<script>
+'use strict';
+/* ---------- PDF writer (JPEG pages, A4) ---------- */
+const A4 = [595.28, 841.89];
+function buildPdf(pages) {
+  const enc = new TextEncoder();
+  const chunks = [];
+  let len = 0;
+  const put = x => { const b = typeof x === 'string' ? enc.encode(x) : x; chunks.push(b); len += b.length; return b.length; };
+  const offs = [];
+  const mark = id => { offs[id] = len; };
+  put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  const n = pages.length;
+  const kids = [];
+  for (let i = 0; i < n; i++) kids.push((3 + i * 3) + ' 0 R');
+  mark(1); put('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  mark(2); put('2 0 obj\n<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + n + ' >>\nendobj\n');
+  for (let i = 0; i < n; i++) {
+    const p = pages[i];
+    const pid = 3 + i * 3, cid = pid + 1, iid = pid + 2;
+    const land = p.w > p.h;
+    const pw = land ? A4[1] : A4[0], ph = land ? A4[0] : A4[1];
+    const sc = Math.min(pw / p.w, ph / p.h);
+    const dw = p.w * sc, dh = p.h * sc;
+    const dx = (pw - dw) / 2, dy = (ph - dh) / 2;
+    mark(pid);
+    put(pid + ' 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw.toFixed(2) + ' ' + ph.toFixed(2) +
+      '] /Resources << /XObject << /Im0 ' + iid + ' 0 R >> >> /Contents ' + cid + ' 0 R >>\nendobj\n');
+    const content = 'q ' + dw.toFixed(2) + ' 0 0 ' + dh.toFixed(2) + ' ' + dx.toFixed(2) + ' ' + dy.toFixed(2) + ' cm /Im0 Do Q';
+    mark(cid);
+    put(cid + ' 0 obj\n<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream\nendobj\n');
+    mark(iid);
+    put(iid + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + p.w + ' /Height ' + p.h +
+      ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + p.jpeg.length + ' >>\nstream\n');
+    put(p.jpeg);
+    put('\nendstream\nendobj\n');
+  }
+  const xref = len;
+  let x = 'xref\n0 ' + (3 + n * 3) + '\n0000000000 65535 f \n';
+  for (let i = 1; i < 3 + n * 3; i++) x += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+  put(x);
+  put('trailer\n<< /Size ' + (3 + n * 3) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+  return new Blob(chunks, { type: 'application/pdf' });
+}
+
+/* ---------- ZIP (store, no compression) ---------- */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let i = 0; i < 256; i++) {
+    let c = i;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    t[i] = c >>> 0;
+  }
+  return t;
+})();
+function crc32(u8) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < u8.length; i++) c = CRC_TABLE[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function buildZip(files) {
+  const enc = new TextEncoder();
+  const parts = [], central = [];
+  let offset = 0;
+  const dt = new Date();
+  const dosTime = ((dt.getHours() << 11) | (dt.getMinutes() << 5) | (dt.getSeconds() / 2)) & 0xFFFF;
+  const dosDate = (((dt.getFullYear() - 1980) << 9) | ((dt.getMonth() + 1) << 5) | dt.getDate()) & 0xFFFF;
+  for (const f of files) {
+    const name = enc.encode(f.name);
+    const crc = crc32(f.data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0, true);
+    h.setUint16(8, 0, true); h.setUint16(10, dosTime, true); h.setUint16(12, dosDate, true);
+    h.setUint32(14, crc, true); h.setUint32(18, f.data.length, true); h.setUint32(22, f.data.length, true);
+    h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+    parts.push(new Uint8Array(h.buffer), name, f.data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true);
+    ch.setUint16(8, 0, true); ch.setUint16(10, 0, true); ch.setUint16(12, dosTime, true); ch.setUint16(14, dosDate, true);
+    ch.setUint32(16, crc, true); ch.setUint32(20, f.data.length, true); ch.setUint32(24, f.data.length, true);
+    ch.setUint16(28, name.length, true); ch.setUint16(30, 0, true); ch.setUint16(32, 0, true);
+    ch.setUint16(34, 0, true); ch.setUint16(36, 0, true); ch.setUint32(38, 0, true); ch.setUint32(42, offset, true);
+    central.push(new Uint8Array(ch.buffer), name);
+    offset += 30 + name.length + f.data.length;
+  }
+  let cdSize = 0;
+  for (const c of central) cdSize += c.length;
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
+}
+
+/* ---------- downloads ---------- */
+function download(blob, name) {
+  const a = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  a.href = url; a.download = name; a.rel = 'noopener';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 8000);
+}
+async function jpegBytes(canvas, q = 0.86) {
+  const blob = await canvasToBlob(canvas, 'image/jpeg', q);
+  return new Uint8Array(await blob.arrayBuffer());
+}
+
+/* ---------- OCR (tesseract.js, on device) ---------- */
+const OCR = {
+  worker: null, key: '', loading: null, ready: false,
+  loadScript() {
+    if (window.Tesseract) return Promise.resolve();
+    if (this.loading) return this.loading;
+    this.loading = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = './tesseract.min.js';
+      s.onload = () => res();
+      s.onerror = () => rej(new Error('تعذّر تحميل محرّك OCR'));
+      document.head.appendChild(s);
+    });
+    return this.loading;
+  },
+  async ensure(langs, onProgress) {
+    await this.loadScript();
+    if (this.worker && this.key === langs) return this.worker;
+    if (this.worker) { try { await this.worker.terminate(); } catch (e) { } this.worker = null; }
+    const base = location.href.replace(/[^/]*$/, '').replace(/\/$/, '');
+    const common = {
+      workerPath: base + '/tesseract-worker.min.js',
+      langPath: base,
+      gzip: true,
+      cacheMethod: 'write',
+      logger: m => { if (onProgress && m && typeof m.progress === 'number') onProgress(m); }
+    };
+    const make = core => Tesseract.createWorker(langs, 1, Object.assign({}, common, { corePath: base + '/' + core }));
+    try {
+      this.worker = await make('tesseract-core-simd-lstm.wasm.js');
+    } catch (e) {
+      this.worker = await make('tesseract-core-lstm.wasm.js');
+    }
+    this.key = langs;
+    try { await this.worker.setParameters({ preserve_interword_spaces: '1' }); } catch (e) { }
+    return this.worker;
+  }
+};
+
+/* ---------- page rendering pipeline ---------- */
+async function renderPageCanvas(page, opts) {
+  opts = opts || {};
+  const maxSide = opts.maxSide || 2000;
+  const srcBlob = await getBlob(page.src);
+  if (!srcBlob) throw new Error('الصورة الأصلية ما كايناش');
+  const src = await blobToCanvas(srcBlob, 2200);
+  const q = page.corners.map(c => [c[0] * src.width, c[1] * src.height]);
+  let c = warpCanvas(src, q, maxSide) || src;
+  if (page.rot) c = rotate90(c, page.rot);
+  if (page.deskew !== false) c = deskewCanvas(c);
+  if (opts.filters !== false) c = enhanceCanvas(c, page.filter || 'clean');
+  return c;
+}
+function thumbOf(canvas) {
+  const c = document.createElement('canvas');
+  const s = 240 / Math.max(canvas.width, canvas.height);
+  c.width = Math.max(1, Math.round(canvas.width * s));
+  c.height = Math.max(1, Math.round(canvas.height * s));
+  const x = c.getContext('2d');
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(canvas, 0, 0, c.width, c.height);
+  return c;
+}
+</script>
+<script>
+'use strict';
+/* ---------- app state ---------- */
+const S = {
+  docs: [], doc: null, page: null, editingIndex: null,
+  srcCanvas: null, quad: null, warped: null, base: null, enhCanvas: null,
+  filter: 'clean', rot: 0, queue: [], langs: new Set(['ara', 'fra']), ocrBusy: false
+};
+function show(id) {
+  $$('.screen').forEach(s => s.classList.toggle('hidden', s.id !== id));
+  window.scrollTo(0, 0);
+}
+
+/* ---------- documents ---------- */
+async function loadDocs() {
+  S.docs = (await DB.all('docs')).sort((a, b) => b.updated - a.updated);
+  renderDocs();
+}
+function renderDocs() {
+  const wrap = $('#docs');
+  wrap.innerHTML = '';
+  $('#homeEmpty').classList.toggle('hidden', S.docs.length > 0);
+  $('#docCount').textContent = S.docs.length ? S.docs.length + ' وثيقة' : '';
+  for (const d of S.docs) {
+    const b = document.createElement('button');
+    b.className = 'doc';
+    const th = d.pages.length && d.pages[0].thumbData ? d.pages[0].thumbData : '';
+    b.innerHTML = (th ? '<img class="thumb" src="' + th + '" alt="">' : '<div class="thumb"></div>') +
+      '<div class="meta"><b></b><small>' + d.pages.length + ' صفحة · ' + fmtDate(d.updated) + '</small></div>' +
+      '<span class="chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
+    b.querySelector('b').textContent = d.name || 'وثيقة بلا سميّة';
+    b.onclick = () => openDoc(d);
+    wrap.appendChild(b);
+  }
+}
+async function saveDoc() { S.doc.updated = Date.now(); await DB.put('docs', S.doc); }
+async function createDoc() {
+  const d = { id: uid(), name: 'وثيقة ' + new Date().toLocaleDateString('ar-MA'), created: Date.now(), updated: Date.now(), pages: [] };
+  S.doc = d; S.editingIndex = null;
+  await DB.put('docs', d);
+  await loadDocs();
+}
+async function openDoc(doc) {
+  S.doc = doc; S.editingIndex = null;
+  $('#docName').value = doc.name || '';
+  renderDoc();
+  show('sDoc');
+}
+function renderDoc() {
+  const g = $('#pages');
+  g.innerHTML = '';
+  S.doc.pages.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'page';
+    d.innerHTML = (p.thumbData ? '<img src="' + p.thumbData + '" alt="">' : '') +
+      '<span class="num">' + (i + 1) + '</span>' +
+      '<button class="more" aria-label="خيارات"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></button>';
+    d.querySelector('img')?.addEventListener('click', () => editPage(i));
+    d.onclick = e => { if (!e.target.closest('.more')) editPage(i); };
+    d.querySelector('.more').onclick = e => { e.stopPropagation(); pageMenu(i); };
+    g.appendChild(d);
+  });
+  const add = document.createElement('button');
+  add.className = 'page add';
+  add.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>زيد صفحة</span>';
+  add.onclick = () => startCapture();
+  g.appendChild(add);
+}
+
+/* ---------- capture / import ---------- */
+function startCapture() { $('#fileCam').value = ''; $('#fileCam').click(); }
+function startImport() { $('#fileLib').value = ''; $('#fileLib').click(); }
+$('#fileCam').addEventListener('change', e => queueFiles(e.target.files));
+$('#fileLib').addEventListener('change', e => queueFiles(e.target.files));
+
+async function queueFiles(fileList) {
+  const files = Array.from(fileList || []).filter(f => /^image\//.test(f.type));
+  if (!files.length) return;
+  if (!S.doc) await createDoc();
+  if (S.page) { S.queue.push(...files); return; }
+  const first = files.shift();
+  S.queue.push(...files);
+  await addPageFromFile(first);
+}
+async function addPageFromFile(file) {
+  busy(true, 'كنجهّز الصورة…');
+  try {
+    const bmp = await bitmapFrom(file);
+    const c = drawScaled(bmp, 2200);
+    if (bmp.close) bmp.close();
+    const key = 'src_' + uid();
+    await putBlob(key, await canvasToBlob(c, 'image/jpeg', 0.9));
+    S.page = { id: uid(), src: key, corners: null, filter: 'clean', rot: 0, deskew: true, ocr: null };
+    S.editingIndex = null;
+    S.srcCanvas = c;
+    S.rot = 0;
+    S.quad = detectQuad(c) || defaultQuad();
+    S.warped = S.base = S.enhCanvas = null;
+    openCrop();
+  } catch (err) {
+    toast('ما قدرتش نقرا هاد الصورة');
+  } finally {
+    busy(false);
+  }
+}
+
+/* ---------- page actions ---------- */
+async function editPage(i) {
+  const p = S.doc.pages[i];
+  busy(true, 'كنحمّل الصفحة…');
+  try {
+    const blob = await getBlob(p.src);
+    S.srcCanvas = await blobToCanvas(blob, 2200);
+    S.page = p; S.editingIndex = i;
+    S.quad = (p.corners || defaultQuad()).map(c => c.slice());
+    S.rot = p.rot || 0;
+    S.filter = p.filter || 'clean';
+    S.warped = S.base = S.enhCanvas = null;
+    openCrop();
+  } catch (e) { toast('ما لقيتش الصورة الأصلية'); }
+  finally { busy(false); }
+}
+function pageMenu(i) {
+  const p = S.doc.pages[i];
+  sheet('صفحة ' + (i + 1), '', [
+    { t: 'تحرير الحدود والتحسين', ico: '✎', fn: () => editPage(i) },
+    { t: 'دوران 90°', ico: '⟳', fn: async () => {
+        p.rot = ((p.rot || 0) + 1) % 4;
+        await rerenderPage(p);
+        renderDoc(); saveDoc();
+      } },
+    { t: 'نقل لقدام', ico: '↑', fn: async () => { if (i > 0) { const [x] = S.doc.pages.splice(i, 1); S.doc.pages.splice(i - 1, 0, x); await saveDoc(); renderDoc(); } } },
+    { t: 'نقل للور', ico: '↓', fn: async () => { if (i < S.doc.pages.length - 1) { const [x] = S.doc.pages.splice(i, 1); S.doc.pages.splice(i + 1, 0, x); await saveDoc(); renderDoc(); } } },
+    { t: 'حذف الصفحة', ico: '🗑', red: true, fn: async () => {
+        if (p.src) await delBlob(p.src);
+        if (p.out) await delBlob(p.out);
+        S.doc.pages.splice(i, 1);
+        await saveDoc(); renderDoc(); toast('تحيدت الصفحة');
+      } }
+  ]);
+}
+async function rerenderPage(p) {
+  busy(true, 'كنعاود نحسّن الصفحة…');
+  await nextFrame();
+  try {
+    const c = await renderPageCanvas(p);
+    const outKey = p.out || ('out_' + p.id);
+    await putBlob(outKey, await canvasToBlob(c, 'image/jpeg', 0.9));
+    p.out = outKey; p.w = c.width; p.h = c.height;
+    p.thumbData = thumbOf(c).toDataURL('image/jpeg', 0.72);
+    await saveDoc();
+  } catch (e) { toast('ما قدرتش نعاود نحسّن'); }
+  finally { busy(false); }
+}
+async function deleteDoc() {
+  for (const p of S.doc.pages) { if (p.src) await delBlob(p.src); if (p.out) await delBlob(p.out); }
+  await DB.del('docs', S.doc.id);
+  S.doc = null;
+  await loadDocs();
+  show('sHome');
+  toast('تحيدت الوثيقة');
+}
+
+/* ---------- bottom sheet ---------- */
+function sheet(title, sub, opts) {
+  const body = $('#sheetBody');
+  body.innerHTML = '<h3></h3>' + (sub ? '<p class="sub"></p>' : '');
+  body.querySelector('h3').textContent = title;
+  if (sub) body.querySelector('.sub').textContent = sub;
+  for (const o of opts) {
+    const b = document.createElement('button');
+    b.className = 'opt' + (o.red ? ' red' : '');
+    b.innerHTML = '<span class="ico">' + (o.ico || '') + '</span><span></span>';
+    b.querySelector('span:last-child').textContent = o.t;
+    b.onclick = () => { closeSheet(); setTimeout(() => o.fn && o.fn(), 40); };
+    body.appendChild(b);
+  }
+  const cancel = document.createElement('button');
+  cancel.className = 'opt';
+  cancel.style.justifyContent = 'center';
+  cancel.textContent = 'إلغاء';
+  cancel.onclick = closeSheet;
+  body.appendChild(cancel);
+  $('#sheet').classList.remove('hidden');
+}
+function closeSheet() { $('#sheet').classList.add('hidden'); }
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+</script>
+<script>
+'use strict';
+/* ---------- crop screen ---------- */
+function openCrop() {
+  show('sCrop');
+  requestAnimationFrame(() => { layoutCrop(); });
+}
+function layoutCrop() {
+  const c = S.srcCanvas;
+  if (!c) return;
+  const maxW = Math.min($('#app').clientWidth - 28, 560);
+  const scale = Math.min(1, maxW / c.width);
+  const cv = $('#cropCanvas');
+  cv.width = Math.max(1, Math.round(c.width * scale));
+  cv.height = Math.max(1, Math.round(c.height * scale));
+  const x = cv.getContext('2d');
+  x.imageSmoothingQuality = 'high';
+  x.drawImage(c, 0, 0, cv.width, cv.height);
+  buildHandles();
+  drawOverlay();
+}
+function buildHandles() {
+  const h = $('#handles');
+  h.innerHTML = '';
+  S.quad.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'handle';
+    h.appendChild(d);
+    attachDrag(d, i);
+  });
+  positionHandles();
+}
+function positionHandles() {
+  $$('.handle').forEach((d, i) => {
+    const p = S.quad[i] || [0, 0];
+    d.style.left = (p[0] * 100) + '%';
+    d.style.top = (p[1] * 100) + '%';
+  });
+}
+function attachDrag(el, i) {
+  let active = false;
+  el.addEventListener('pointerdown', e => {
+    active = true;
+    try { el.setPointerCapture(e.pointerId); } catch (_) { }
+    e.preventDefault();
+  });
+  el.addEventListener('pointermove', e => {
+    if (!active) return;
+    const r = $('#cropStage').getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const x = clamp((e.clientX - r.left) / r.width, 0, 1);
+    const y = clamp((e.clientY - r.top) / r.height, 0, 1);
+    S.quad[i] = [x, y];
+    positionHandles();
+    drawOverlay();
+  });
+  const end = e => { active = false; try { el.releasePointerCapture(e.pointerId); } catch (_) { } };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', () => { active = false; });
+}
+function drawOverlay() {
+  const q = S.quad.map(p => [p[0] * 100, p[1] * 100]);
+  const poly = 'M' + q.map(p => p[0].toFixed(2) + ' ' + p[1].toFixed(2)).join(' L') + ' Z';
+  const svg = $('#overlay');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.innerHTML =
+    '<path d="M0 0 H100 V100 H0 Z ' + poly + '" fill="rgba(6,20,16,.45)" fill-rule="evenodd"/>' +
+    '<path d="' + poly + '" fill="none" stroke="#3ddc9a" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>';
+}
+function cropRotate() {
+  S.srcCanvas = rotate90(S.srcCanvas, 1);
+  S.srcDirty = true;
+  S.quad = S.quad.map(([x, y]) => [1 - y, x]);
+  layoutCrop();
+}
+async function cropNext() {
+  busy(true, 'كنقصّ الورقة…');
+  await nextFrame();
+  try {
+    const c = S.srcCanvas;
+    const px = S.quad.map(([x, y]) => [x * c.width, y * c.height]);
+    S.warped = warpCanvas(c, px, 2000) || c;
+    S.base = null;
+    openEnhance();
+  } catch (e) {
+    toast('ما قدرتش نقصّ الصورة');
+  } finally { busy(false); }
+}
+
+/* ---------- enhance screen ---------- */
+const FILTERS = [['clean', 'ورق نقي'], ['color', 'ملون'], ['gray', 'رمادي'], ['bw', 'أبيض وأسود']];
+function openEnhance() {
+  buildFilterChips();
+  show('sEnh');
+  requestAnimationFrame(() => applyFilter());
+}
+function buildFilterChips() {
+  const box = $('#filterChips');
+  box.innerHTML = '';
+  for (const [key, label] of FILTERS) {
+    const b = document.createElement('button');
+    b.className = 'chip' + (S.filter === key ? ' on' : '');
+    b.textContent = label;
+    b.onclick = () => { if (S.filter !== key) { S.filter = key; buildFilterChips(); applyFilter(); } };
+    box.appendChild(b);
+  }
+}
+function baseCanvas() {
+  if (S.base) return S.base;
+  let c = document.createElement('canvas');
+  c.width = S.warped.width; c.height = S.warped.height;
+  c.getContext('2d').drawImage(S.warped, 0, 0);
+  if (S.rot) c = rotate90(c, S.rot);
+  if (!S.page || S.page.deskew !== false) c = deskewCanvas(c);
+  S.base = c;
+  return c;
+}
+async function applyFilter() {
+  busy(true, 'كنحسّن الصورة…');
+  await nextFrame();
+  try {
+    const b = baseCanvas();
+    const c = document.createElement('canvas');
+    c.width = b.width; c.height = b.height;
+    c.getContext('2d').drawImage(b, 0, 0);
+    S.enhCanvas = enhanceCanvas(c, S.filter);
+    const pv = $('#enhCanvas');
+    const maxW = Math.min($('#app').clientWidth - 28, 560);
+    const s = Math.min(1, maxW / S.enhCanvas.width);
+    pv.width = Math.round(S.enhCanvas.width * s);
+    pv.height = Math.round(S.enhCanvas.height * s);
+    const px = pv.getContext('2d');
+    px.imageSmoothingQuality = 'high';
+    px.drawImage(S.enhCanvas, 0, 0, pv.width, pv.height);
+  } catch (e) {
+    toast('ما قدرتش نحسّن الصورة');
+  } finally { busy(false); }
+}
+function enhRotate() {
+  S.rot = ((S.rot || 0) + 1) % 4;
+  S.base = null;
+  applyFilter();
+}
+async function savePage() {
+  if (!S.enhCanvas) return;
+  busy(true, 'كنسجّل الصفحة…');
+  await nextFrame();
+  try {
+    const out = S.enhCanvas;
+    if (S.srcDirty) {
+      await putBlob(S.page.src, await canvasToBlob(S.srcCanvas, 'image/jpeg', 0.9));
+      S.srcDirty = false;
+    }
+    const outKey = 'out_' + S.page.id;
+    await putBlob(outKey, await canvasToBlob(out, 'image/jpeg', 0.9));
+    Object.assign(S.page, {
+      corners: S.quad.map(c => [c[0], c[1]]),
+      filter: S.filter, rot: S.rot, out: outKey,
+      w: out.width, h: out.height,
+      thumbData: thumbOf(out).toDataURL('image/jpeg', 0.72)
+    });
+    if (S.editingIndex != null && S.doc.pages[S.editingIndex]) {
+      S.doc.pages[S.editingIndex] = S.page;
+    } else {
+      S.doc.pages.push(S.page);
+    }
+    if (!S.doc.name || /^وثيقة /.test(S.doc.name)) { /* keep default */ }
+    await saveDoc();
+    S.page = null; S.editingIndex = null; S.warped = null; S.base = null; S.enhCanvas = null; S.srcCanvas = null;
+    renderDoc();
+    show('sDoc');
+    if (S.queue.length) {
+      const f = S.queue.shift();
+      await addPageFromFile(f);
+    }
+  } catch (e) {
+    toast('ما قدرتش نسجّل الصفحة');
+  } finally { busy(false); }
+}
+
+/* ---------- export ---------- */
+function safeName(n) { return (n || 'warraq').replace(/[\\/:*?"<>|]+/g, '-').trim().slice(0, 60) || 'warraq'; }
+async function pageForExport(p) {
+  if (p.out) {
+    const b = await getBlob(p.out);
+    if (b) { const bmp = await bitmapFrom(b); const c = drawScaled(bmp, 2000); if (bmp.close) bmp.close(); return c; }
+  }
+  return await renderPageCanvas(p);
+}
+async function exportPdf() {
+  if (!S.doc || !S.doc.pages.length) return toast('زيد صفحة قبل');
+  busy(true, 'كنوجد PDF…', 0);
+  try {
+    const pages = [];
+    for (let i = 0; i < S.doc.pages.length; i++) {
+      const c = await pageForExport(S.doc.pages[i]);
+      pages.push({ jpeg: await jpegBytes(c, 0.86), w: c.width, h: c.height });
+      busy(true, 'كنوجد PDF… صفحة ' + (i + 1) + ' من ' + S.doc.pages.length, Math.round((i + 1) / S.doc.pages.length * 95));
+      await nextFrame();
+    }
+    download(buildPdf(pages), safeName(S.doc.name) + '.pdf');
+    toast('تصدّر PDF · ' + pages.length + ' صفحة');
+  } catch (e) {
+    toast('ما قدرتش نصدّر PDF');
+  } finally { busy(false); }
+}
+async function exportJpg() {
+  if (!S.doc || !S.doc.pages.length) return toast('زيد صفحة قبل');
+  busy(true, 'كنوجد الصور…', 0);
+  try {
+    const files = [];
+    for (let i = 0; i < S.doc.pages.length; i++) {
+      const c = await pageForExport(S.doc.pages[i]);
+      const name = safeName(S.doc.name) + '-' + String(i + 1).padStart(2, '0') + '.jpg';
+      files.push({ name, data: await jpegBytes(c, 0.9) });
+      busy(true, 'كنوجد الصور… ' + (i + 1) + ' من ' + S.doc.pages.length, Math.round((i + 1) / S.doc.pages.length * 95));
+      await nextFrame();
+    }
+    if (files.length === 1) download(new Blob([files[0].data], { type: 'image/jpeg' }), files[0].name);
+    else download(buildZip(files), safeName(S.doc.name) + '-jpg.zip');
+    toast('تحمّلت الصور');
+  } catch (e) {
+    toast('ما قدرتش نصدّر الصور');
+  } finally { busy(false); }
+}
+
+/* ---------- OCR screen ---------- */
+function openOcr() {
+  if (!S.doc || !S.doc.pages.length) return toast('زيد صفحة قبل');
+  buildLangChips();
+  const existing = S.doc.pages.map(p => (p.ocr && p.ocr.text) || '').join('\n\n').trim();
+  $('#ocrOut').value = existing;
+  show('sOcr');
+}
+function buildLangChips() {
+  const box = $('#ocrLangs');
+  box.innerHTML = '';
+  [['ara', 'العربية'], ['fra', 'الفرنسية'], ['eng', 'الإنجليزية']].forEach(([code, label]) => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (S.langs.has(code) ? ' on' : '');
+    b.textContent = label;
+    b.onclick = () => {
+      if (S.langs.has(code)) { if (S.langs.size === 1) return toast('خاص لغة وحدة على الأقل'); S.langs.delete(code); }
+      else S.langs.add(code);
+      buildLangChips();
+    };
+    box.appendChild(b);
+  });
+}
+async function runOcr() {
+  if (S.ocrBusy || !S.doc) return;
+  S.ocrBusy = true;
+  $('#btnOcrRun').disabled = true;
+  const langs = [...S.langs].join('+');
+  const total = S.doc.pages.length;
+  try {
+    busy(true, 'كنحمّل محرّك OCR…', 3);
+    const w = await OCR.ensure(langs, m => {
+      if (m.status && /loading|initializ|recogniz/i.test(m.status)) {
+        busy(true, m.status === 'recognizing text' ? 'كنقرا النص…' : 'كنحمّل موديل اللغة…', Math.min(20, Math.round((m.progress || 0) * 20)));
+      }
+    });
+    const out = [];
+    for (let i = 0; i < total; i++) {
+      busy(true, 'كنقرا الصفحة ' + (i + 1) + ' من ' + total, 20 + Math.round(i / total * 78));
+      await nextFrame();
+      let c = await pageForExport(S.doc.pages[i]);
+      const long = Math.max(c.width, c.height);
+      if (long < 2000) {
+        const up = document.createElement('canvas');
+        const k = Math.min(2, 2000 / long);
+        up.width = Math.round(c.width * k); up.height = Math.round(c.height * k);
+        const ux = up.getContext('2d');
+        ux.imageSmoothingQuality = 'high';
+        ux.drawImage(c, 0, 0, up.width, up.height);
+        c = up;
+      }
+      const res = await w.recognize(c);
+      const text = ((res && res.data && res.data.text) || '').replace(/[ \t]+\n/g, '\n').trim();
+      S.doc.pages[i].ocr = { text, langs };
+      out.push((total > 1 ? '— صفحة ' + (i + 1) + ' —\n' : '') + text);
+      $('#ocrOut').value = out.join('\n\n');
+    }
+    await saveDoc();
+    toast('سالا OCR · ' + total + ' صفحة');
+  } catch (e) {
+    toast('OCR ما خدمش: ' + (e && e.message ? e.message : 'خطأ'));
+  } finally {
+    S.ocrBusy = false;
+    $('#btnOcrRun').disabled = false;
+    busy(false);
+  }
+}
+async function copyText() {
+  const t = $('#ocrOut').value;
+  if (!t.trim()) return toast('ما كاين نص');
+  try { await navigator.clipboard.writeText(t); toast('تنسخ النص'); }
+  catch (e) {
+    const ta = $('#ocrOut'); ta.select(); ta.setSelectionRange(0, 999999);
+    try { document.execCommand('copy'); toast('تنسخ النص'); } catch (_) { toast('ما قدرتش ننسخ'); }
+  }
+}
+function downloadTxt() {
+  const t = $('#ocrOut').value;
+  if (!t.trim()) return toast('ما كاين نص');
+  download(new Blob(['\ufeff' + t], { type: 'text/plain;charset=utf-8' }), safeName(S.doc.name) + '.txt');
+}
+</script>
+<script>
+'use strict';
+/* ---------- wiring ---------- */
+async function newDocAndCapture(mode) {
+  if (S.doc && S.doc.pages.length === 0) { /* reuse empty doc */ }
+  else await createDoc();
+  if (mode === 'lib') startImport(); else startCapture();
+}
+function wire() {
+  $('#btnCam').onclick = () => newDocAndCapture('cam');
+  $('#btnLib').onclick = () => newDocAndCapture('lib');
+  $('#btnAddPage').onclick = () => startCapture();
+  $('#btnDocBack').onclick = async () => {
+    if (S.doc) { S.doc.name = ($('#docName').value || '').trim() || S.doc.name; await saveDoc(); }
+    S.doc = null;
+    await loadDocs();
+    show('sHome');
+  };
+  $('#docName').addEventListener('change', async () => {
+    if (!S.doc) return;
+    S.doc.name = ($('#docName').value || '').trim() || 'وثيقة بلا سميّة';
+    $('#docName').value = S.doc.name;
+    await saveDoc();
+  });
+  $('#btnExportPdf').onclick = exportPdf;
+  $('#btnExportJpg').onclick = exportJpg;
+  $('#btnOcr').onclick = openOcr;
+  $('#btnDelDoc').onclick = () => sheet('حذف الوثيقة', 'هادشي ما كيرجعش. الوثيقة وصورها كيتحيدو من الهاتف.', [
+    { t: 'حذف نهائي', ico: '🗑', red: true, fn: deleteDoc }
+  ]);
+
+  $('#btnAutoDetect').onclick = () => {
+    busy(true, 'كنقلّب على حدود الورقة…');
+    setTimeout(() => {
+      const q = detectQuad(S.srcCanvas);
+      if (q) { S.quad = q; positionHandles(); drawOverlay(); toast('لقيت الحدود'); }
+      else toast('ما لقيتش الحدود، جرّ الأركان بيدك');
+      busy(false);
+    }, 30);
+  };
+  $('#btnCropRotate').onclick = cropRotate;
+  $('#btnCropNext').onclick = cropNext;
+
+  $('#btnEnhCrop').onclick = () => { S.base = null; openCrop(); };
+  $('#btnEnhRotate').onclick = enhRotate;
+  $('#btnEnhSave').onclick = savePage;
+
+  $('#btnOcrBack').onclick = async () => { await saveDoc(); renderDoc(); show('sDoc'); };
+  $('#btnOcrRun').onclick = runOcr;
+  $('#btnOcrCopy').onclick = copyText;
+  $('#btnOcrTxt').onclick = downloadTxt;
+
+  $('#btnHelp').onclick = () => show('sHelp');
+  $('#btnHelpBack').onclick = () => { show(S.doc ? 'sDoc' : 'sHome'); };
+
+  window.addEventListener('resize', () => {
+    if (!$('#sCrop').classList.contains('hidden') && S.srcCanvas) layoutCrop();
+  });
+  window.addEventListener('beforeunload', () => { });
+  document.addEventListener('visibilitychange', () => { });
+}
+
+/* ---------- boot ---------- */
+let booted = false;
+async function boot() {
+  if (booted) return;
+  booted = true;
+  wire();
+  buildLangChips();
+  try {
+    const all = await DB.all('docs');
+    for (const d of all) {
+      if (!d.pages || !d.pages.length) { await DB.del('docs', d.id); continue; }
+      for (const p of d.pages) {
+        if (!p.thumbData && p.out) {
+          const b = await getBlob(p.out);
+          if (b) { const c = await blobToCanvas(b, 400); p.thumbData = thumbOf(c).toDataURL('image/jpeg', 0.72); }
+        }
+      }
+    }
+    await loadDocs();
+  } catch (e) { renderDocs(); }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => { });
+  }
+  show('sHome');
+}
+document.addEventListener('DOMContentLoaded', boot);
+if (document.readyState !== 'loading') boot();
+</script>
+</body>
+</html>
