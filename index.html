@@ -1159,7 +1159,8 @@ function deskewCanvas(canvas) {
 'use strict';
 /* ---------- PDF writer (JPEG pages, A4) ---------- */
 const A4 = [595.28, 841.89];
-function buildPdf(pages) {
+function buildPdf(pages, opts) {
+  opts = opts || {};
   const enc = new TextEncoder();
   const chunks = [];
   let len = 0;
@@ -1169,12 +1170,13 @@ function buildPdf(pages) {
   put('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
   const n = pages.length;
   const kids = [];
-  for (let i = 0; i < n; i++) kids.push((3 + i * 3) + ' 0 R');
+  for (let i = 0; i < n; i++) kids.push((4 + i * 3) + ' 0 R');
   mark(1); put('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
   mark(2); put('2 0 obj\n<< /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + n + ' >>\nendobj\n');
+  mark(3); put('3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n');
   for (let i = 0; i < n; i++) {
     const p = pages[i];
-    const pid = 3 + i * 3, cid = pid + 1, iid = pid + 2;
+    const pid = 4 + i * 3, cid = pid + 1, iid = pid + 2;
     const land = p.w > p.h;
     const pw = land ? A4[1] : A4[0], ph = land ? A4[0] : A4[1];
     const sc = Math.min(pw / p.w, ph / p.h);
@@ -1182,8 +1184,13 @@ function buildPdf(pages) {
     const dx = (pw - dw) / 2, dy = (ph - dh) / 2;
     mark(pid);
     put(pid + ' 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw.toFixed(2) + ' ' + ph.toFixed(2) +
-      '] /Resources << /XObject << /Im0 ' + iid + ' 0 R >> >> /Contents ' + cid + ' 0 R >>\nendobj\n');
-    const content = 'q ' + dw.toFixed(2) + ' 0 0 ' + dh.toFixed(2) + ' ' + dx.toFixed(2) + ' ' + dy.toFixed(2) + ' cm /Im0 Do Q';
+      '] /Resources << /XObject << /Im0 ' + iid + ' 0 R >> /Font << /F1 3 0 R >> >> /Contents ' + cid + ' 0 R >>\nendobj\n');
+    let content = 'q ' + dw.toFixed(2) + ' 0 0 ' + dh.toFixed(2) + ' ' + dx.toFixed(2) + ' ' + dy.toFixed(2) + ' cm /Im0 Do Q';
+    if (opts.pageNumbers !== false) {
+      const label = (i + 1) + ' / ' + n;
+      const tw = label.length * 4.6;
+      content += '\nBT /F1 8.5 Tf 0.55 0.55 0.55 rg ' + '1 0 0 1 ' + (pw / 2 - tw / 2).toFixed(2) + ' 9 Tm (' + label + ') Tj ET';
+    }
     mark(cid);
     put(cid + ' 0 obj\n<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream\nendobj\n');
     mark(iid);
@@ -1192,11 +1199,12 @@ function buildPdf(pages) {
     put(p.jpeg);
     put('\nendstream\nendobj\n');
   }
+  const total = 4 + n * 3;
   const xref = len;
-  let x = 'xref\n0 ' + (3 + n * 3) + '\n0000000000 65535 f \n';
-  for (let i = 1; i < 3 + n * 3; i++) x += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+  let x = 'xref\n0 ' + total + '\n0000000000 65535 f \n';
+  for (let i = 1; i < total; i++) x += String(offs[i] || 0).padStart(10, '0') + ' 00000 n \n';
   put(x);
-  put('trailer\n<< /Size ' + (3 + n * 3) + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+  put('trailer\n<< /Size ' + total + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
   return new Blob(chunks, { type: 'application/pdf' });
 }
 
@@ -1825,21 +1833,48 @@ async function pageBytes(p) {
   const c = await renderPageCanvas(p);
   return { bytes: await jpegBytes(c, 0.95), w: c.width, h: c.height };
 }
+async function pdfForDoc() {
+  const pages = [];
+  for (let i = 0; i < S.doc.pages.length; i++) {
+    const pb = await pageBytes(S.doc.pages[i]);
+    pages.push({ jpeg: pb.bytes, w: pb.w, h: pb.h });
+    busy(true, 'كنوجد PDF… صفحة ' + (i + 1) + ' من ' + S.doc.pages.length, Math.round((i + 1) / S.doc.pages.length * 95));
+    await nextFrame();
+  }
+  return { blob: buildPdf(pages), name: safeName(S.doc.name) + '.pdf', count: pages.length };
+}
 async function exportPdf() {
   if (!S.doc || !S.doc.pages.length) return toast('زيد صفحة قبل');
   busy(true, 'كنوجد PDF…', 0);
   try {
-    const pages = [];
-    for (let i = 0; i < S.doc.pages.length; i++) {
-      const pb = await pageBytes(S.doc.pages[i]);
-      pages.push({ jpeg: pb.bytes, w: pb.w, h: pb.h });
-      busy(true, 'كنوجد PDF… صفحة ' + (i + 1) + ' من ' + S.doc.pages.length, Math.round((i + 1) / S.doc.pages.length * 95));
-      await nextFrame();
-    }
-    download(buildPdf(pages), safeName(S.doc.name) + '.pdf');
-    toast('تصدّر PDF · ' + pages.length + ' صفحة');
+    const out = await pdfForDoc();
+    download(out.blob, out.name);
+    toast('تصدّر PDF · ' + out.count + ' صفحة');
   } catch (e) {
     toast('ما قدرتش نصدّر PDF');
+  } finally { busy(false); }
+}
+async function sharePdf() {
+  if (!S.doc || !S.doc.pages.length) return toast('زيد صفحة قبل');
+  busy(true, 'كنوجد PDF…', 0);
+  try {
+    const out = await pdfForDoc();
+    const file = new File([out.blob], out.name, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: S.doc.name || 'وثيقة' });
+        toast('تصيفط');
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+        download(out.blob, out.name);
+        toast('المشاركة ما خدمتش، تحمّل الملف');
+      }
+    } else {
+      download(out.blob, out.name);
+      toast('المشاركة ما مدعومةش فهاد المتصفح، تحمّل الملف');
+    }
+  } catch (e) {
+    toast('ما قدرتش نوجد PDF');
   } finally { busy(false); }
 }
 async function exportJpg() {
@@ -2033,7 +2068,14 @@ function wire() {
     $('#docName').value = S.doc.name;
     await saveDoc();
   });
-  $('#btnExportPdf').onclick = exportPdf;
+  $('#btnExportPdf').onclick = () => {
+    if (!S.doc || !S.doc.pages.length) return toast('زيد صفحة قبل');
+    sheet('تصدير', S.doc.pages.length + ' صفحة · A4', [
+      { t: 'مشاركة PDF (واتساب، إيميل…)', ico: '↗', fn: sharePdf },
+      { t: 'تحميل PDF', ico: '⤓', fn: exportPdf },
+      { t: 'تحميل الصور JPG', ico: '🖼', fn: exportJpg }
+    ]);
+  };
   $('#btnExportJpg').onclick = exportJpg;
   $('#btnOcr').onclick = openOcr;
   $('#btnDelDoc').onclick = () => sheet('حذف الوثيقة', 'هادشي ما كيرجعش. الوثيقة وصورها كيتحيدو من الهاتف.', [
