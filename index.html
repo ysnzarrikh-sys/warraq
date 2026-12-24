@@ -79,6 +79,11 @@
   .doc .meta small{color:var(--muted);font-size:12px}
   .doc .chev{color:var(--muted);flex:none}
 
+  .storage{margin:18px 0 6px;padding:14px;background:var(--card);border-radius:16px;box-shadow:var(--shadow)}
+  .stline{display:flex;align-items:center;justify-content:space-between;font-size:13.5px;color:var(--muted);margin-bottom:10px}
+  .stline b{color:var(--ink);font-size:14.5px}
+  .stnote{font-size:11.5px;color:var(--muted);margin-top:9px;line-height:1.45}
+  .stnote.warn{color:var(--amber)}
   .empty{text-align:center;color:var(--muted);font-size:13.5px;padding:26px 10px}
   .empty svg{opacity:.5;margin-bottom:8px}
 
@@ -184,6 +189,11 @@
 
     <div class="sectitle"><h2>الوثائق</h2><span id="docCount"></span></div>
     <div id="docs"></div>
+    <div class="storage" id="storageBox">
+      <div class="stline"><span>التخزين فالهاتف</span><b id="storageUsed">—</b></div>
+      <button class="btn line" id="btnBackupAll">نسخة احتياطية لكل الوثائق (ZIP)</button>
+      <p class="stnote" id="storageNote">الوثائق كتبقى غير فهاد الهاتف. إلا مسحت داتا المتصفح كتمشي — دير نسخة من وقت لوقت.</p>
+    </div>
     <div id="homeEmpty" class="empty hidden">
       <svg width="46" height="46" viewBox="0 0 24 24" fill="none"><path d="M6 3h8l5 5v13H6z" stroke="currentColor" stroke-width="1.4"/><path d="M14 3v5h5" stroke="currentColor" stroke-width="1.4"/></svg>
       <div>ما كاين حتى وثيقة. دوس على «صوّر ورقة» باش تبدا.</div>
@@ -2026,6 +2036,59 @@ async function quickAdd(file) {
   } finally { busy(false); }
 }
 
+/* ---------- storage + backup ---------- */
+async function refreshStorage() {
+  try {
+    let used = 0;
+    if (navigator.storage && navigator.storage.estimate) {
+      const est = await navigator.storage.estimate();
+      used = est.usage || 0;
+      const quota = est.quota || 0;
+      $('#storageUsed').textContent = fmtBytes(used) + (quota ? ' من ' + fmtBytes(quota) : '');
+      const note = $('#storageNote');
+      if (quota && used / quota > 0.8) {
+        note.textContent = 'التخزين قريب يعمّر. صدّر نسخة احتياطية وحيد الوثائق اللي ما بغيتيش.';
+        note.classList.add('warn');
+      }
+    } else {
+      $('#storageUsed').textContent = '—';
+    }
+  } catch (e) { }
+}
+function fmtBytes(n) {
+  if (n < 1024) return n + ' بايت';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(0) + ' كيلوبايت';
+  if (n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + ' ميغا';
+  return (n / (1024 * 1024 * 1024)).toFixed(2) + ' جيغا';
+}
+async function backupAll() {
+  if (!S.docs.length) return toast('ما كاين حتى وثيقة');
+  busy(true, 'كنوجد النسخة…', 0);
+  try {
+    const files = [];
+    const docs = S.docs.slice();
+    for (let i = 0; i < docs.length; i++) {
+      const d = docs[i];
+      if (!d.pages || !d.pages.length) continue;
+      const pages = [];
+      for (const p of d.pages) {
+        const pb = await pageBytes(p);
+        pages.push({ jpeg: pb.bytes, w: pb.w, h: pb.h });
+      }
+      const name = safeName(d.name || 'وثيقة') + '-' + String(i + 1).padStart(2, '0') + '.pdf';
+      files.push({ name, data: new Uint8Array(await buildPdf(pages).arrayBuffer()) });
+      busy(true, 'كنوجد النسخة… ' + (i + 1) + ' من ' + docs.length, Math.round((i + 1) / docs.length * 92));
+      await nextFrame();
+    }
+    if (!files.length) { busy(false); return toast('ما كاين حتى صفحة'); }
+    const stamp = new Date().toISOString().slice(0, 10);
+    download(buildZip(files), 'warraq-backup-' + stamp + '.zip');
+    toast('تحمّلت النسخة · ' + files.length + ' وثيقة');
+  } catch (e) {
+    toast('ما قدرتش نوجد النسخة');
+  } finally { busy(false); }
+}
+
 /* ---------- OCR screen ---------- */
 function openOcr() {
   if (!S.doc || !S.doc.pages.length) return toast('زيد صفحة قبل');
@@ -2147,6 +2210,7 @@ function wire() {
     ]);
   };
   $('#btnExportJpg').onclick = exportJpg;
+  $('#btnBackupAll').onclick = backupAll;
   $('#btnOcr').onclick = openOcr;
   $('#btnDelDoc').onclick = () => sheet('حذف الوثيقة', 'هادشي ما كيرجعش. الوثيقة وصورها كيتحيدو من الهاتف.', [
     { t: 'حذف نهائي', ico: '🗑', red: true, fn: deleteDoc }
@@ -2211,6 +2275,7 @@ async function boot() {
     navigator.serviceWorker.register('./sw.js').catch(() => { });
   }
   show('sHome');
+  refreshStorage();
 }
 document.addEventListener('DOMContentLoaded', boot);
 if (document.readyState !== 'loading') boot();
