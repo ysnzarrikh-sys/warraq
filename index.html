@@ -143,6 +143,14 @@
 
   /* OCR */
   .ocrtext{width:100%;min-height:240px;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card);font-size:15px;line-height:1.75;resize:vertical}
+  .ocrsearch{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .ocrsearch input{flex:1;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px}
+  .ocrsearch span{font-size:12px;color:var(--muted);white-space:nowrap}
+  .ocrpages{margin-top:10px}
+  .ocrrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:var(--card);border-radius:12px;box-shadow:var(--shadow);margin-bottom:8px}
+  .ocrmeta b{display:block;font-size:14px}
+  .ocrmeta small{color:var(--muted);font-size:11.5px}
+  .ocrrow .btn{width:auto;min-height:38px;padding:6px 16px;font-size:13.5px}
   .langchips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 
   /* help */
@@ -278,7 +286,9 @@
     <div class="rowbtns" style="margin-bottom:10px">
       <button class="btn primary" id="btnOcrRun">شغّل OCR</button>
     </div>
+    <div class="ocrsearch"><input id="ocrSearch" type="search" placeholder="قلّب فالنص…"><span id="ocrSearchInfo"></span></div>
     <textarea id="ocrOut" class="ocrtext" dir="auto" placeholder="النص المستخرج كيبان هنا، وتقدر تنسخو."></textarea>
+    <div id="ocrPages" class="ocrpages"></div>
     <div class="rowbtns">
       <button class="btn line" id="btnOcrCopy">نسخ النص</button>
       <button class="btn line" id="btnOcrTxt">تحميل .txt</button>
@@ -2095,7 +2105,60 @@ function openOcr() {
   buildLangChips();
   const existing = S.doc.pages.map(p => (p.ocr && p.ocr.text) || '').join('\n\n').trim();
   $('#ocrOut').value = existing;
+  renderOcrPages('');
+  const se = $('#ocrSearch'); if (se) se.value = '';
   show('sOcr');
+}
+function normAr(s) {
+  return (s || '')
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+    .replace(/\u0640/g, '')
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, '')
+    .replace(/[\u0623\u0625\u0622\u0671]/g, '\u0627')
+    .replace(/\u0649/g, '\u064A')
+    .replace(/\u0629/g, '\u0647')
+    .replace(/\s+/g, ' ')
+    .toLowerCase()
+    .trim();
+}
+function renderOcrPages(filter) {
+  const box = $('#ocrPages');
+  if (!box || !S.doc) return;
+  box.innerHTML = '';
+  const q = normAr(filter);
+  let hits = 0, pagesHit = 0;
+  S.doc.pages.forEach((p, i) => {
+    const t = (p.ocr && p.ocr.text) || '';
+    const low = normAr(t);
+    let count = 0;
+    if (q) {
+      let idx = 0;
+      while ((idx = low.indexOf(q, idx)) !== -1) { count++; idx += q.length; }
+      if (!count) return;
+      hits += count; pagesHit++;
+    }
+    const row = document.createElement('div');
+    row.className = 'ocrrow';
+    const meta = document.createElement('div');
+    meta.className = 'ocrmeta';
+    const b = document.createElement('b');
+    b.textContent = 'صفحة ' + (i + 1) + (q && count ? ' · ' + count + ' نتيجة' : '');
+    const sm = document.createElement('small');
+    sm.textContent = t ? (t.split(/\s+/).filter(Boolean).length + ' كلمة') : 'ما كاين نص — شغّل OCR';
+    meta.appendChild(b); meta.appendChild(sm);
+    const btn = document.createElement('button');
+    btn.className = 'btn line';
+    btn.textContent = 'نسخ';
+    btn.onclick = async () => {
+      if (!t) return toast('ما كاين نص فهاد الصفحة');
+      try { await navigator.clipboard.writeText(t); toast('تنسخ نص الصفحة ' + (i + 1)); }
+      catch (e) { toast('ما قدرتش ننسخ'); }
+    };
+    row.appendChild(meta); row.appendChild(btn);
+    box.appendChild(row);
+  });
+  const info = $('#ocrSearchInfo');
+  if (info) info.textContent = q ? (hits ? hits + ' ف ' + pagesHit + ' صفحة' : 'ما كاين') : '';
 }
 function buildLangChips() {
   const box = $('#ocrLangs');
@@ -2147,6 +2210,7 @@ async function runOcr() {
       $('#ocrOut').value = out.join('\n\n');
     }
     await saveDoc();
+    renderOcrPages($('#ocrSearch') ? $('#ocrSearch').value : '');
     toast('سالا OCR · ' + total + ' صفحة');
   } catch (e) {
     toast('OCR ما خدمش: ' + (e && e.message ? e.message : 'خطأ'));
@@ -2238,6 +2302,8 @@ function wire() {
   $('#btnOcrBack').onclick = async () => { await saveDoc(); renderDoc(); show('sDoc'); };
   $('#btnOcrRun').onclick = runOcr;
   $('#btnOcrCopy').onclick = copyText;
+  const os = $('#ocrSearch');
+  if (os) os.addEventListener('input', () => renderOcrPages(os.value));
   $('#btnOcrTxt').onclick = downloadTxt;
 
   $('#btnHelp').onclick = () => show('sHelp');
