@@ -240,6 +240,7 @@
       <canvas id="enhCanvas"></canvas>
     </div>
     <div class="chips" id="filterChips"></div>
+    <div class="chips" id="strengthChips" style="margin-top:-2px"></div>
     <div class="fine">
       <label for="fineRot">تصحيح الميل <span id="fineVal">0.0°</span></label>
       <input id="fineRot" type="range" min="-8" max="8" step="0.2" value="0">
@@ -552,6 +553,7 @@ function warpCanvas(srcCanvas, quad, maxSide = 2000) {
 </script>
 <script>
 'use strict';
+let CLEAN_LEVEL = 1;
 /* ---------- page-edge auto detection ---------- */
 function otsu(hist, N) {
   let sum = 0;
@@ -1003,8 +1005,9 @@ function enhanceCanvas(canvas, mode) {
   if (strong) {
     /* document levels: paper -> pure white, thin print -> dark, from the ink/paper percentiles */
     const ink = pctOf(lumS, sN, 0.02), paper = pctOf(lumS, sN, 0.85);
-    const blk = clamp((ink + 0.30 * (paper - ink)) / 255, 0.10, 0.90);
-    const wht = clamp(Math.max(paper * 0.93 / 255, blk + 0.10), 0.45, 1.0);
+    const LV = [ { k: 0.18, w: 0.97 }, { k: 0.30, w: 0.93 }, { k: 0.42, w: 0.88 } ][clamp(CLEAN_LEVEL | 0, 0, 2)];
+    const blk = clamp((ink + LV.k * (paper - ink)) / 255, 0.10, 0.90);
+    const wht = clamp(Math.max(paper * LV.w / 255, blk + 0.10), 0.45, 1.0);
     kR = kG = kB = 1 / (wht - blk);
     bR = bG = bB = -blk * 255 / (wht - blk);
     gam = 1.0; white = 1.0; sat = 0.95;
@@ -1125,6 +1128,53 @@ function wedgeScore(canvas) {
   const paper = pageLevel(canvas);
   const bad = corners.filter(v => v < paper * 0.55).length;
   return { bad, corners: corners.map(v => Math.round(v)), paper: Math.round(paper) };
+}
+function lineScore(canvas) {
+  const c = drawScaled(canvas, 420);
+  const w = c.width, h = c.height, N = w * h;
+  const d = c.getContext('2d').getImageData(0, 0, w, h).data;
+  const lum = new Float32Array(N);
+  const hist = new Float64Array(256);
+  for (let i = 0; i < N; i++) {
+    const v = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+    lum[i] = v; hist[v | 0]++;
+  }
+  const thr = otsu(hist, N);
+  const bins = new Float32Array(h);
+  for (let i = 0; i < N; i++) if (lum[i] < thr) bins[(i / w) | 0]++;
+  let m = 0;
+  for (let i = 0; i < h; i++) m += bins[i];
+  m /= h;
+  let v = 0;
+  for (let i = 0; i < h; i++) { const q = bins[i] - m; v += q * q; }
+  return v / h;
+}
+function inkCentroidY(canvas) {
+  const c = drawScaled(canvas, 300);
+  const w = c.width, h = c.height, N = w * h;
+  const d = c.getContext('2d').getImageData(0, 0, w, h).data;
+  const hist = new Float64Array(256);
+  const lum = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const v = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+    lum[i] = v; hist[v | 0]++;
+  }
+  const thr = otsu(hist, N);
+  let sum = 0, cnt = 0;
+  for (let i = 0; i < N; i++) if (lum[i] < thr) { sum += (i / w) | 0; cnt++; }
+  return cnt ? (sum / cnt) / h : 0.5;
+}
+function autoOrient(canvas) {
+  const base = lineScore(canvas);
+  const cands = [];
+  for (const t of [1, 3]) {
+    const rot = rotate90(canvas, t);
+    const sc = lineScore(rot);
+    if (sc > base * 1.3) cands.push({ rot, turned: t, score: sc, cy: inkCentroidY(rot) });
+  }
+  if (!cands.length) return { canvas, turned: 0 };
+  cands.sort((a, b) => a.cy - b.cy);
+  return { canvas: cands[0].rot, turned: cands[0].turned };
 }
 function deskewCanvas(canvas) {
   let ang = estimateSkew(canvas);
@@ -1706,8 +1756,28 @@ async function cropNext() {
 const FILTERS = [['clean', 'ورق نقي'], ['color', 'ملون'], ['gray', 'رمادي'], ['bw', 'أبيض وأسود']];
 function openEnhance() {
   buildFilterChips();
+  buildStrengthChips();
   show('sEnh');
   requestAnimationFrame(() => applyFilter());
+}
+function buildStrengthChips() {
+  const box = $('#strengthChips');
+  box.innerHTML = '';
+  if (S.filter !== 'clean') { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  [['خفيف', 0], ['متوسط', 1], ['قوي', 2]].forEach(([label, lvl]) => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (CLEAN_LEVEL === lvl ? ' on' : '');
+    b.style.fontSize = '12.5px';
+    b.textContent = label;
+    b.onclick = () => {
+      CLEAN_LEVEL = lvl;
+      try { localStorage.setItem('warraq.clean', String(lvl)); } catch (e) { }
+      buildStrengthChips();
+      applyFilter();
+    };
+    box.appendChild(b);
+  });
 }
 function buildFilterChips() {
   const box = $('#filterChips');
@@ -1716,7 +1786,7 @@ function buildFilterChips() {
     const b = document.createElement('button');
     b.className = 'chip' + (S.filter === key ? ' on' : '');
     b.textContent = label;
-    b.onclick = () => { if (S.filter !== key) { S.filter = key; buildFilterChips(); applyFilter(); } };
+    b.onclick = () => { if (S.filter !== key) { S.filter = key; buildFilterChips(); buildStrengthChips(); applyFilter(); } };
     box.appendChild(b);
   }
 }
@@ -2120,6 +2190,7 @@ function wire() {
 let booted = false;
 async function boot() {
   if (booted) return;
+  try { const lv = localStorage.getItem('warraq.clean'); if (lv !== null) CLEAN_LEVEL = clamp(+lv, 0, 2); } catch (e) { }
   booted = true;
   wire();
   buildLangChips();
