@@ -1440,11 +1440,11 @@ function renderDocs() {
   }
 }
 async function saveDoc() { S.doc.updated = Date.now(); await DB.put('docs', S.doc); }
-async function createDoc() {
+function createDoc() {
   const d = { id: uid(), name: 'وثيقة ' + new Date().toLocaleDateString('ar-MA'), created: Date.now(), updated: Date.now(), pages: [] };
+  // Keep the draft in memory until a page is saved.
   S.doc = d; S.editingIndex = null;
-  await DB.put('docs', d);
-  await loadDocs();
+  $('#docName').value = d.name;
 }
 async function openDoc(doc) {
   S.doc = doc; S.editingIndex = null;
@@ -1473,15 +1473,48 @@ function renderDoc() {
 }
 
 /* ---------- capture / import ---------- */
-function startCapture() { $('#fileCam').value = ''; $('#fileCam').click(); }
+let cameraAvailable = null;
+async function checkCamera() {
+  try {
+    const media = navigator.mediaDevices;
+    cameraAvailable = media && typeof media.enumerateDevices === 'function'
+      ? (await media.enumerateDevices()).some(device => device.kind === 'videoinput')
+      : false;
+  } catch (_) { cameraAvailable = null; }
+}
+function pickCamera() {
+  const input = $('#fileCam');
+  input.value = '';
+  try {
+    if (typeof input.showPicker === 'function') input.showPicker();
+    else input.click();
+  } catch (_) { cameraFallback(true); }
+}
+function cameraFallback(unavailable, offerNative = false) {
+  const options = [{ t: 'اختار صورة من المعرض ولا الملفات', ico: '↑', fn: startImport, immediate: true }];
+  if (offerNative) options.push({ t: 'جرّب كاميرا الهاتف', ico: '↗', fn: pickCamera, immediate: true });
+  sheet(unavailable ? (offerNative ? 'المتصفح ما لقا الكاميرا' : 'الكاميرا ما متاحةش') : 'ما تزادت حتى صورة',
+    'تقدر تزيد صورة موجودة من المعرض ولا الملفات.', options);
+}
+function startCapture() {
+  // Some mobile browsers hide devices until access is granted, but can still open the native camera.
+  const handheld = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  if (cameraAvailable === false) return cameraFallback(true, handheld);
+  pickCamera();
+}
 function startImport() { $('#fileLib').value = ''; $('#fileLib').click(); }
-$('#fileCam').addEventListener('change', e => queueFiles(e.target.files));
+$('#fileCam').addEventListener('cancel', () => cameraFallback(false));
+$('#fileCam').addEventListener('change', e => {
+  if (!Array.from(e.target.files || []).some(f => /^image\//.test(f.type))) return cameraFallback(false);
+  queueFiles(e.target.files);
+});
 $('#fileLib').addEventListener('change', e => queueFiles(e.target.files));
 
 async function queueFiles(fileList) {
   const files = Array.from(fileList || []).filter(f => /^image\//.test(f.type));
   if (!files.length) return;
-  if (!S.doc) await createDoc();
+  if (!S.doc) createDoc();
   if (S.page) { S.queue.push(...files); return; }
   if (quickMode() && !S.editingIndex) {
     for (const f of files) { await quickAdd(f); }
@@ -1595,7 +1628,11 @@ function sheet(title, sub, opts) {
     b.className = 'opt' + (o.red ? ' red' : '');
     b.innerHTML = '<span class="ico">' + (o.ico || '') + '</span><span></span>';
     b.querySelector('span:last-child').textContent = o.t;
-    b.onclick = () => { closeSheet(); setTimeout(() => o.fn && o.fn(), 40); };
+    b.onclick = () => {
+      closeSheet();
+      if (o.immediate) o.fn();
+      else setTimeout(() => o.fn && o.fn(), 40);
+    };
     body.appendChild(b);
   }
   const cancel = document.createElement('button');
@@ -2002,7 +2039,7 @@ function showQuickBar(n) {
 function hideQuickBar() { $('#quickBar').classList.add('hidden'); document.body.classList.remove('hasquick'); }
 
 async function quickAdd(file) {
-  if (!S.doc) await createDoc();
+  if (!S.doc) createDoc();
   busy(true, 'كنقصّ ونحسّن الصفحة…');
   await nextFrame();
   try {
@@ -2238,23 +2275,25 @@ function downloadTxt() {
 <script>
 'use strict';
 /* ---------- wiring ---------- */
-async function newDocAndCapture(mode) {
-  if (S.doc && S.doc.pages.length === 0) { /* reuse empty doc */ }
-  else await createDoc();
-  if (mode === 'lib') startImport(); else startCapture();
-}
 function wire() {
-  $('#btnCam').onclick = () => newDocAndCapture('cam');
+  checkCamera();
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+    navigator.mediaDevices.addEventListener('devicechange', checkCamera);
+  }
+  $('#btnCam').onclick = startCapture;
   const qt = $('#quickToggle');
   qt.checked = quickMode();
   qt.addEventListener('change', () => setQuick(qt.checked));
   $('#btnQuickNext').onclick = () => startCapture();
   $('#btnQuickDone').onclick = () => { hideQuickBar(); renderDoc(); show('sDoc'); };
-  $('#btnLib').onclick = () => newDocAndCapture('lib');
+  $('#btnLib').onclick = startImport;
   $('#btnAddPage').onclick = () => startCapture();
   $('#btnDocBack').onclick = async () => {
     hideQuickBar();
-    if (S.doc) { S.doc.name = ($('#docName').value || '').trim() || S.doc.name; await saveDoc(); }
+    if (S.doc && S.doc.pages.length) {
+      S.doc.name = ($('#docName').value || '').trim() || S.doc.name;
+      await saveDoc();
+    }
     S.doc = null;
     await loadDocs();
     show('sHome');
