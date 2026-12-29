@@ -1,5 +1,5 @@
 /* ورّاق — service worker: app shell offline-first */
-const VERSION = 'warraq-v3';
+const VERSION = 'warraq-v4';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -63,3 +63,4 @@ self.addEventListener('fetch', e => {
     })
   );
 });
+
