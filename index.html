@@ -162,13 +162,18 @@
   .help table{width:100%;border-collapse:collapse;font-size:13.5px}
   .help td{padding:8px 4px;border-bottom:1px solid var(--line);vertical-align:top}
   .help td:first-child{color:var(--muted);white-space:nowrap;padding-inline-end:10px}
+
+/* اللوغو فالهيدر = زر الرئيسية */
+.brand{cursor:pointer !important}
+.brand:active{opacity:.82}
+.brand:focus-visible{outline:2px solid currentColor;outline-offset:3px;border-radius:10px}
 </style>
 </head>
 <body>
 <div id="app">
 
   <header class="top">
-    <div class="brand">
+    <div class="brand" role="button" tabindex="0" data-home aria-label="الرئيسية" title="الرئيسية">
       <span class="mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 3h8l5 5v13H6z" fill="#eaf3ef"/><path d="M14 3v5h5" fill="#b9d6ca"/><path d="M9 12h7M9 15.5h7M9 19h4" stroke="#0f3d33" stroke-width="1.7" stroke-linecap="round"/></svg></span>
       <div><b>ورّاق</b><small>سكانير الورق فجيبك</small></div>
     </div>
@@ -2386,6 +2391,30 @@ async function boot() {
 }
 document.addEventListener('DOMContentLoaded', boot);
 if (document.readyState !== 'loading') boot();
+</script>
+
+<script>
+window.__hasHomeRoute = (document.documentElement.innerHTML.indexOf('#/home') > -1);
+(function(){
+  function goHome(){
+    try{ document.querySelectorAll('.sheet.open,.modal.open,.overlay.open').forEach(function(el){ el.classList.remove('open','on'); }); }catch(e){}
+    try{ var x = document.querySelector('.sheet .close, .modal .close, [data-close], [data-act="close"]'); if(x && x.offsetParent !== null) x.click(); }catch(e){}
+    try{
+      if(window.__hasHomeRoute){ if(location.hash !== '#/home') location.hash = '#/home'; }
+      else if(location.hash && location.hash !== '#' && location.hash !== '#/'){ location.hash = ''; }
+    }catch(e){}
+    try{ window.scrollTo({ top: 0, behavior: 'smooth' }); }catch(e){ window.scrollTo(0, 0); }
+  }
+  function wire(){
+    document.querySelectorAll('[data-home]').forEach(function(el){
+      if(el.__wired) return; el.__wired = 1;
+      el.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); goHome(); });
+      el.addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); goHome(); } });
+    });
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
+  setTimeout(wire, 900); setTimeout(wire, 2500);
+})();
 </script>
 </body>
 </html>
